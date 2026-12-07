@@ -1,29 +1,40 @@
 # BCI HR / Kepegawaian
 
-Fondasi aplikasi HR PT Blue Connect Indonesia. Tampilan awal bertema ungu tersedia: sidebar desktop, navigasi bawah HP, ringkasan, pegawai, kontrak, dokumen, dan master data. Akses preview masih khusus akun Google pemilik proyek. Login email/password independen dan frontend Cloudflare belum diaktifkan.
+Aplikasi HR PT Blue Connect Indonesia dengan frontend Cloudflare dan backend Google Apps Script/Sheets. Akun email/password HR berdiri sendiri, tanpa akun Google pengguna atau kode preview harian.
 
-## Hubungkan Apps Script
+## Yang tersedia
 
-1. Aktifkan Google Apps Script API pada akun pemilik proyek.
-2. Tambahkan repository Actions secrets `APPS_SCRIPT_ID` dan `CLASPRC_JSON`.
-3. `APPS_SCRIPT_ID` berisi Script ID proyek HR. `CLASPRC_JSON` berisi seluruh JSON berkas `.clasprc.json` setelah `clasp login` dengan akun pemilik. Jangan simpan kredensial di repository, issue, atau chat.
-4. Buka Actions → Sync HR Apps Script → Run workflow. Pemeriksaan awal menolak menimpa proyek yang sudah berisi kode lain.
-5. Di Apps Script → Setelan proyek → Properti skrip, tambahkan `SPREADSHEET_ID` dengan ID spreadsheet khusus HR.
-6. Jalankan `testHRConnection` dan berikan izin Google. Fungsi ini hanya memeriksa koneksi tanpa mengubah data.
-7. Jalankan `setupHR` untuk membuat enam tab berawalan `HR_`. Tab lain tidak dihapus; header lama yang tidak sesuai menghentikan proses. Tidak ada data pegawai contoh.
+Beranda ringkasan pegawai aktif dan kontrak 30 hari mendatang, tambah/edit pegawai, NIP unik, pencarian dan filter divisi, master divisi/jabatan/status, catatan dokumen Drive, admin pembuat akun HR, reset password, penonaktifan akun. Dokumen dicatat melalui ID file Drive yang sudah ada; unggah langsung belum tersedia. Akses Drive mengikuti izin aslinya. Tidak ada data contoh produksi.
 
-Setelah secrets terpasang, perubahan kode Apps Script pada main otomatis disinkronkan. Workflow memperbarui satu Web App preview dengan akses MYSELF, bukan aplikasi publik. Buka Apps Script → Terapkan → Kelola deployment → deployment BCI HR owner preview → URL Web App. Jangan mengatur akses publik untuk data pegawai. Cloudflare, akun HR independen, penyimpanan dokumen Drive, dan kartu HR di BCI Mobile disiapkan pada tahap berikutnya.
+## 1. Backend Apps Script
 
-## Rencana tahap pertama
+Repository Actions secrets `APPS_SCRIPT_ID` dan `CLASPRC_JSON` terpasang. Push pada main otomatis memeriksa sumber tujuan, mengirim kode, memperbarui satu deployment, dan memverifikasi bahwa data anonim ditolak. Script Property `SPREADSHEET_ID` berisi ID Sheets HR. `setupHR` menyiapkan tab HR tanpa menghapus tab lain.
 
-Data pegawai, divisi, jabatan, status kepegawaian, dokumen pegawai, login admin HR. Absensi, cuti, KPI, dan payroll menyusul setelah fondasi berjalan.
+Transport Web App dijalankan sebagai pemilik dengan akses ANYONE_ANONYMOUS untuk komunikasi server Cloudflare; SEMUA data HR melalui doPost memerlukan token sesi akun HR. Halaman doGet hanya memberikan tautan aplikasi tanpa data. Kode preview sudah dinonaktifkan. Jangan menambahkan handler data publik atau mengubah pemeriksaan sesi.
 
-## Penggunaan tampilan awal
+## 2. Cloudflare Worker + Static Assets
 
-Tambahkan divisi, jabatan, dan status pada Master Data, lalu Tambah Pegawai. NIP unik dan revisi mencegah penimpaan data lama. Akhir kontrak opsional disimpan pada tab tambahan HR_Kontrak; pengingat menghitung 30 hari mendatang. Dokumen tahap ini dicatat memakai ID file Drive yang sudah ada; izin Drive asli tidak diubah dan unggah file langsung belum tersedia. Nama dan angka ilustrasi desain tidak dimasukkan ke data produksi.
+Hubungkan repository ini ke Cloudflare Workers & Pages, branch main:
 
-Jalankan `npm test` untuk verifikasi validasi data dan akses pemilik.
+- Nama Worker: `bci-hr` (sesuai wrangler.jsonc).
+- Root directory: `/`
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy --config wrangler.jsonc`
 
-### Jika identitas Google tidak terbaca
+Worker entry `worker/index.js` melayani `/api/hr` dan assets `web`. Pastikan deployment memuat Worker, bukan hanya file statis. Settings → Variables and secrets → tambahkan Secret runtime `HR_APPS_SCRIPT_URL` dengan URL `/exec` dari Apps Script → Terapkan → Kelola deployment → BCI HR managed backend. Jangan taruh URL pada Build variables atau kode publik. Simpan dan deploy. Tambahkan custom domain `hr.blueconnect.id`.
 
-Halaman hanya menampilkan formulir kode tanpa data pegawai. Jalankan `prepareHRPreviewAccess` dari editor Apps Script pemilik proyek, kemudian masukkan kode pribadi pada Log eksekusi ke formulir preview. Kode berlaku 15 menit, sekali pakai; sesi berlaku maksimal 4 jam dan dapat berakhir lebih awal jika cache Google dibersihkan. Jangan kirim kode ke chat atau repository. Akses deployment tetap MYSELF.
+Alternatif Cloudflare Pages: build `npm run build`, output `web`; folder Functions API tersedia. Tetap gunakan secret runtime yang sama.
+
+## 3. Admin HR pertama
+
+Jalankan `prepareHRAdminSetup` di editor Apps Script pemilik. Kode pribadi pada Log eksekusi berlaku 15 menit, sekali pakai. Buka frontend → Siapkan akun admin → nama, email, password 8–128 karakter dan kode. Setelah akun dibuat, masuk dengan email/password. Jangan kirim kode atau password ke chat/repository.
+
+Admin dapat membuka avatar → Kelola akun HR. Role ADMIN dapat mengelola akun; role HR mengelola kepegawaian tanpa administrasi akun. Reset password dan penonaktifan langsung mencabut sesi lama. Sesi maksimal 8 jam; cookies HttpOnly Secure SameSite=Lax. Password tidak disimpan di browser/Sheets: edge menghitung PBKDF2 SHA256 100000 iterasi dengan salt unik, backend menambahkan pepper pribadi. Percobaan login dibatasi.
+
+## 4. BCI Mobile
+
+Kartu HR diarahkan melalui gateway `/hr/` ke `hr.blueconnect.id`, tetap dalam cakupan PWA Mobile. Cookie HR terisolasi dari Invoice/Finance/Project/Gudang. Sebelum custom domain dan secret selesai, kartu menampilkan halaman koneksi belum tersedia.
+
+## Verifikasi
+
+`npm test` menguji akses data tanpa sesi, setup sekali pakai, pembatasan admin, reset/expiry sesi, validasi pegawai, cookie dan same-origin edge, routing Worker. `npm run build` menghasilkan frontend tanpa identifier koneksi privat. Antarmuka diuji di browser HP dan desktop dengan backend in-memory; pengujian tidak mengubah data produksi.

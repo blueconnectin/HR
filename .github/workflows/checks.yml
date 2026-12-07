@@ -11,3 +11,5 @@ jobs:
         with:
           node-version: '24'
       - run: npm test
+      - run: npm run build
+      - run: node --check web/app.js

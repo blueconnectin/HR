@@ -1,1 +1,9 @@
-{"name":"bci-hr","private":true,"scripts":{"test":"node --test tests/*.test.cjs"}}
+{
+  "name": "bci-hr",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs tests/*.test.mjs",
+    "build": "node scripts/build-frontend.cjs"
+  },
+  "type": "module"
+}

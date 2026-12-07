@@ -1,0 +1,9 @@
+const {execFileSync}=require('node:child_process');
+async function verifyHRBackend(url,fetchBackend=fetch){
+ async function post(action){const response=await fetchBackend(url,{method:'POST',redirect:'follow',headers:{'Content-Type':'application/json'},body:JSON.stringify({action}),signal:AbortSignal.timeout(20000)});if(!response.ok||!(response.headers.get('Content-Type')||'').includes('application/json'))throw Error('Backend JSON belum tersedia.');return response.json();}
+ const anonymous=await post('bootstrap');if(anonymous.ok!==false||anonymous.error!=='AUTH_REQUIRED')throw Error('Akses data tanpa sesi tidak ditolak sebagaimana mestinya.');
+ const config=await post('authConfig');if(config.ok!==true||config.result?.method!=='password'||typeof config.result?.setupRequired!=='boolean')throw Error('Konfigurasi login backend belum tersedia.');
+ return true;
+}
+async function main(){let list;try{list=JSON.parse(execFileSync('clasp',['--json','list-deployments'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));}catch{throw Error('Deployment belum dapat diperiksa.');}const matches=list.filter(d=>d.versionNumber&&String(d.description||'').startsWith('BCI HR managed backend')),id=process.env.CLASP_DEPLOYMENT_ID||(matches.length===1?matches[0].deploymentId:'');if(!/^[A-Za-z0-9_-]+$/.test(id))throw Error('Tentukan deployment backend untuk verifikasi.');const url='https://script.google.com/macros/s/'+id+'/exec';for(let attempt=0;attempt<8;attempt++){try{await verifyHRBackend(url);console.log('Backend login JSON tersedia; akses data tanpa sesi ditolak. Tidak ada kredensial atau URL koneksi yang dicetak.');return;}catch{if(attempt===7)throw Error('Backend belum lolos verifikasi login/data setelah deployment. Periksa pengaturan akses dan otorisasi Google.');await new Promise(resolve=>setTimeout(resolve,3000));}}}
+module.exports={verifyHRBackend};if(require.main===module)main().catch(error=>{console.error(error.message);process.exitCode=1;});
