@@ -8,10 +8,21 @@ try{
   const detail=String(error.stdout||'')+' '+String(error.stderr||'');
   let code='HR_SCRIPT_READ_FAILED';
   if(/invalid_grant|invalid_rapt|expired|revoked|invalid credentials|login required|not logged|unauthenticated/i.test(detail)) code='HR_GOOGLE_LOGIN_REQUIRED';
+  else if(/insufficient.*scope|ACCESS_TOKEN_SCOPE_INSUFFICIENT|authentication scopes/i.test(detail)) code='HR_GOOGLE_SCOPE_REQUIRED';
+  else if(/could not find script|not found|404|invalid.*script.*id/i.test(detail)) code='HR_SCRIPT_NOT_FOUND';
   else if(/script.googleapis.com.*disabled|accessNotConfigured|SERVICE_DISABLED|Apps Script API.*(enabled|disabled)|has not been used/i.test(detail)) code='HR_APPS_SCRIPT_API_DISABLED';
   else if(/permission|forbidden|403|access.*denied|not have.*access/i.test(detail)) code='HR_SCRIPT_ACCESS_DENIED';
   else if(/not found|404|invalid.*script.*id/i.test(detail)) code='HR_SCRIPT_NOT_FOUND';
   else if(/ENOTFOUND|ETIMEDOUT|ECONNRESET|fetch failed/i.test(detail)) code='HR_GOOGLE_NETWORK_ERROR';
+  const signals={
+    apiDisabled:/script.googleapis.com|Apps Script API|SERVICE_DISABLED|accessNotConfigured/i.test(detail),
+    apiEnableInstruction:/enable|disabled|turned off/i.test(detail),
+    scopes:/scope/i.test(detail),
+    scriptMissing:/could not find script|not found|404/i.test(detail),
+    permissionDenied:/permission|forbidden|403|access.*denied/i.test(detail),
+    tokenRejected:/invalid_grant|unauthenticated|401/i.test(detail)
+  };
+  console.log('HR_ACCESS_SIGNALS '+JSON.stringify(signals));
   // Only a fixed diagnostic code is printed, never Google response bodies or identifiers.
   throw Error(code+': Tidak dapat membaca proyek Apps Script; sumber belum dikirim.');
  }
