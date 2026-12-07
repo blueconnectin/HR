@@ -49,6 +49,9 @@ jobs:
       - name: Push source to Apps Script
         if: steps.config.outputs.ready == 'true'
         run: clasp push --force
+      - name: Update owner-only HR preview
+        if: steps.config.outputs.ready == 'true'
+        run: node scripts/deploy-owner-webapp.cjs
       - name: Remove authorization files
         if: always()
         run: |

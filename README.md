@@ -1,6 +1,6 @@
 # BCI HR / Kepegawaian
 
-Fondasi aplikasi HR PT Blue Connect Indonesia. Tahap ini menyiapkan sinkronisasi GitHub ke Apps Script dan koneksi Google Sheets; antarmuka dan login HR belum diterapkan.
+Fondasi aplikasi HR PT Blue Connect Indonesia. Tampilan awal bertema ungu tersedia: sidebar desktop, navigasi bawah HP, ringkasan, pegawai, kontrak, dokumen, dan master data. Akses preview masih khusus akun Google pemilik proyek. Login email/password independen dan frontend Cloudflare belum diaktifkan.
 
 ## Hubungkan Apps Script
 
@@ -12,8 +12,14 @@ Fondasi aplikasi HR PT Blue Connect Indonesia. Tahap ini menyiapkan sinkronisasi
 6. Jalankan `testHRConnection` dan berikan izin Google. Fungsi ini hanya memeriksa koneksi tanpa mengubah data.
 7. Jalankan `setupHR` untuk membuat enam tab berawalan `HR_`. Tab lain tidak dihapus; header lama yang tidak sesuai menghentikan proses. Tidak ada data pegawai contoh.
 
-Setelah secrets terpasang, perubahan kode Apps Script pada main otomatis disinkronkan. Workflow tahap ini belum menerapkan Web App publik. Jangan mengatur akses publik untuk data pegawai. Cloudflare, akun HR independen, penyimpanan dokumen Drive, dan kartu HR di BCI Mobile disiapkan pada tahap berikutnya.
+Setelah secrets terpasang, perubahan kode Apps Script pada main otomatis disinkronkan. Workflow memperbarui satu Web App preview dengan akses MYSELF, bukan aplikasi publik. Buka Apps Script → Terapkan → Kelola deployment → deployment BCI HR owner preview → URL Web App. Jangan mengatur akses publik untuk data pegawai. Cloudflare, akun HR independen, penyimpanan dokumen Drive, dan kartu HR di BCI Mobile disiapkan pada tahap berikutnya.
 
 ## Rencana tahap pertama
 
 Data pegawai, divisi, jabatan, status kepegawaian, dokumen pegawai, login admin HR. Absensi, cuti, KPI, dan payroll menyusul setelah fondasi berjalan.
+
+## Penggunaan tampilan awal
+
+Tambahkan divisi, jabatan, dan status pada Master Data, lalu Tambah Pegawai. NIP unik dan revisi mencegah penimpaan data lama. Akhir kontrak opsional disimpan pada tab tambahan HR_Kontrak; pengingat menghitung 30 hari mendatang. Dokumen tahap ini dicatat memakai ID file Drive yang sudah ada; izin Drive asli tidak diubah dan unggah file langsung belum tersedia. Nama dan angka ilustrasi desain tidak dimasukkan ke data produksi.
+
+Jalankan `npm test` untuk verifikasi validasi data dan akses pemilik.
