@@ -13,7 +13,7 @@ export async function hrPassword(password,salt){
  return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('');
 }
 const randomSalt=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
-async function limitedJson(request){if(Number(request.headers.get('Content-Length'))>65536)throw Error('BODY_TOO_LARGE');const reader=request.body?.getReader();if(!reader)throw Error('INVALID_JSON');let text='',size=0;const decoder=new TextDecoder();try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>65536){await reader.cancel();throw Error('BODY_TOO_LARGE')}text+=decoder.decode(value,{stream:true});}text+=decoder.decode();try{return JSON.parse(text)}catch{throw Error('INVALID_JSON')}}finally{reader.releaseLock()}}
+async function limitedJson(request){if(Number(request.headers.get('Content-Length'))>3*1024*1024)throw Error('BODY_TOO_LARGE');const reader=request.body?.getReader();if(!reader)throw Error('INVALID_JSON');let text='',size=0;const decoder=new TextDecoder();try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>3*1024*1024){await reader.cancel();throw Error('BODY_TOO_LARGE')}text+=decoder.decode(value,{stream:true});}text+=decoder.decode();try{return JSON.parse(text)}catch{throw Error('INVALID_JSON')}}finally{reader.releaseLock()}}
 export async function handleHR({request,env},fetchUpstream=fetch){
  if(request.method!=='POST')return json({error:'METHOD_NOT_ALLOWED'},405);
  const origin=new URL(request.url).origin;
@@ -21,11 +21,12 @@ export async function handleHR({request,env},fetchUpstream=fetch){
  if(!(request.headers.get('Content-Type')||'').toLowerCase().startsWith('application/json'))return json({error:'JSON_REQUIRED'},415);
  let target;try{target=new URL(env.HR_APPS_SCRIPT_URL);if(target.origin!=='https://script.google.com'||!/^\/macros\/(?:u\/\d+\/)?s\/[A-Za-z0-9_-]+\/exec$/.test(target.pathname))throw Error();target.pathname=target.pathname.replace(/\/macros\/u\/\d+\/s\//,'/macros/s/');target.search='';target.hash='';}catch{return json({error:'HR_API_NOT_CONFIGURED'},503)}
  let body;try{body=await limitedJson(request);if(!body||typeof body!=='object'||Array.isArray(body))throw Error('INVALID_JSON')}catch(e){return json({error:e.message},e.message==='BODY_TOO_LARGE'?413:400)}
+ if(body.action!=='uploadDocument'&&encoder.encode(JSON.stringify(body)).byteLength>65536)return json({error:'BODY_TOO_LARGE'},413);
  const action=body.action;if(typeof action!=='string'||action.startsWith('auth')&&!AUTH_ACTIONS.has(action))return json({error:'INVALID_ACTION'},400);
  const sessionToken=hrSession(request);
  if(!PUBLIC.has(action)&&!sessionToken)return json({error:'AUTH_REQUIRED'},401);
  async function bridge(payload){
-  const r=await fetchUpstream(target.href,{method:'POST',redirect:'follow',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
+  const r=await fetchUpstream(target.href,{method:'POST',redirect:'follow',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(action==='uploadDocument'||action==='downloadDocument'?60000:25000)});
   if(r.status===404)throw Error('HR_BACKEND_URL_INVALID');if(!r.ok)throw Error('HR_API_UNAVAILABLE');if(!(r.headers.get('Content-Type')||'').includes('application/json'))throw Error('HR_BACKEND_NOT_JSON');const d=await r.json();if(!d.ok)throw Error(d.error||'HR_API_FAILED');return d.result;
  }
  try{

@@ -4,7 +4,7 @@ Aplikasi HR PT Blue Connect Indonesia dengan frontend Cloudflare dan backend Goo
 
 ## Yang tersedia
 
-Beranda ringkasan pegawai aktif dan kontrak 30 hari mendatang, tambah/edit pegawai, NIP unik, pencarian dan filter divisi, master divisi/jabatan/status, catatan dokumen Drive, admin pembuat akun HR, reset password, penonaktifan akun. Dokumen dicatat melalui ID file Drive yang sudah ada; unggah langsung belum tersedia. Akses Drive mengikuti izin aslinya. Tidak ada data contoh produksi.
+Beranda ringkasan pegawai aktif dan kontrak 30 hari mendatang, tambah/edit pegawai, NIP unik, pencarian dan filter divisi, master divisi/jabatan/status, unggah/unduh dokumen privat Drive, admin pembuat akun HR, reset password, penonaktifan akun. Profil memuat alamat, jenis hubungan kerja, periode kontrak, dan kontak darurat. Unggah PDF/JPG/PNG maksimal 2 MB langsung dari aplikasi; unduh berkas terkelola melalui sesi HR. Dokumen berupa tautan Drive yang sudah tercatat tetap memakai izin aslinya. Tidak ada data contoh produksi.
 
 ## 1. Backend Apps Script
 
@@ -38,3 +38,15 @@ Kartu HR diarahkan melalui gateway `/hr/` ke `hr.blueconnect.id`, tetap dalam ca
 ## Verifikasi
 
 `npm test` menguji akses data tanpa sesi, setup sekali pakai, pembatasan admin, reset/expiry sesi, validasi pegawai, cookie dan same-origin edge, routing Worker. `npm run build` menghasilkan frontend tanpa identifier koneksi privat. Antarmuka diuji di browser HP dan desktop dengan backend in-memory; pengujian tidak mengubah data produksi.
+
+## Aktivasi profil dan dokumen langsung
+
+Setelah sinkronisasi kode, jalankan **setupHRDocumentStorage** dari editor Apps Script dengan akun pemilik proyek. Google meminta izin Drive baru: tinjau dan izinkan agar aplikasi dapat menyimpan berkas yang diunggah. Fungsi ini membuat folder privat BCI HR - Dokumen Pegawai dan menyimpan ID-nya pada Script Property HR_DOCS_FOLDER_ID. ID tidak dikirim ke frontend. Jalankan ulang fungsi tersebut dengan aman jika diperlukan; tidak membuat folder kedua bila konfigurasi sudah ada. Jangan membagikan folder/berkas melalui tautan publik.
+
+Cloudflare harus membangun main terbaru (`npm run build`, `npx wrangler deploy --config wrangler.jsonc`). Gateway Mobile /hr/ juga sudah mendukung ukuran unggahan baru. Jika backend memerlukan otorisasi ulang setelah perubahan scope, jalankan fungsi aktivasi di atas lalu jalankan ulang workflow Sync HR Apps Script.
+
+Klik nama pegawai untuk membaca profil, mengeditnya, atau mengunggah dokumen untuk pegawai tersebut. Menu Dokumen juga memiliki formulir unggah. Berkas dikelola sebagai dokumen privat; pengguna HR tidak perlu memperoleh izin Drive pribadi untuk mengunduh berkas terkelola melalui sesi aplikasi. Pengguna tanpa sesi tidak dapat mengunggah atau mengunduh. Dokumen lama yang ditambahkan lewat ID Drive tetap tampil sebagai Buka Drive.
+
+Data tambahan disimpan di HR_Profil. HR_Kontrak ditambah kolom MULAI_PADA di akhir, tanpa memindahkan kolom/data lama. HR_Unggahan menyimpan jurnal permintaan, metadata berkas, dan status unggahan. Jika koneksi terputus, ulangi Simpan dari formulir yang sama; requestId tetap dipakai sehingga berkas tidak digandakan. Jika penyimpanan metadata terputus setelah Drive berhasil, percobaan ulang menggunakan kembali berkas privat yang sama.
+
+Validasi tipe berkas memeriksa isi awal (PDF/JPEG/PNG), bukan hanya ekstensi. Folder dan berkas harus privat sebelum dipakai. Unduhan tidak menerima ID Drive arbitrer dan dibatasi pada dokumen terkelola milik pegawai yang tercatat.
