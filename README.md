@@ -50,3 +50,15 @@ Klik nama pegawai untuk membaca profil, mengeditnya, atau mengunggah dokumen unt
 Data tambahan disimpan di HR_Profil. HR_Kontrak ditambah kolom MULAI_PADA di akhir, tanpa memindahkan kolom/data lama. HR_Unggahan menyimpan jurnal permintaan, metadata berkas, dan status unggahan. Jika koneksi terputus, ulangi Simpan dari formulir yang sama; requestId tetap dipakai sehingga berkas tidak digandakan. Jika penyimpanan metadata terputus setelah Drive berhasil, percobaan ulang menggunakan kembali berkas privat yang sama.
 
 Validasi tipe berkas memeriksa isi awal (PDF/JPEG/PNG), bukan hanya ekstensi. Folder dan berkas harus privat sebelum dipakai. Unduhan tidak menerima ID Drive arbitrer dan dibatasi pada dokumen terkelola milik pegawai yang tercatat.
+
+## Skema penghasilan dan simulasi
+
+Menu Penghasilan khusus ADMIN. Desktop: sidebar; HP: Lainnya → Penghasilan pegawai. Impor berkas JSON pengaturan perusahaan pada penggunaan pertama. Berkas tidak dipublikasikan pada repository dan hanya dikirim melalui sesi admin ke Sheets privat. Impor divalidasi sebelum perubahan tabel. Tidak ada pegawai yang otomatis ditetapkan gajinya.
+
+Pengaturan versi 1 memuat `schemes` (dua ID IKR_SALES dan FIXED) dan `references` (JABATAN, LEVEL, MINIMUM, MAKSIMUM). Skema variabel memiliki TETAP, TARIF_TIM, dan KOMISI_SALES; pembagian instalasi selalu rata untuk dua anggota. Skema tetap tidak menerima insentif/komisi. Nominal perusahaan disediakan melalui berkas privat; contoh pengujian memakai angka fiktif.
+
+Tetapkan skema, nominal tetap, dan tanggal berlaku melalui Penghasilan atau Profil → Atur penghasilan. Snapshot tarif disimpan dalam HR_PenetapanGaji; perubahan master tidak mengubah penetapan lama. Penetapan berulang dengan requestId yang sama tidak digandakan. Perubahan bersamaan ditolak untuk dimuat ulang. Acuan gaji merupakan bahan perencanaan, bukan verifikasi kelayakan upah.
+
+Simulasi memakai penetapan efektif pada tanggal pilihan untuk satu bulan penuh, tanpa prorata. Jumlah instalasi dan pelanggan aktif diisi manual untuk simulasi. Anggaran dan cadangan THR/iuran/biaya lain juga diisi manual; nilai kosong tidak berarti sudah tercakup. Total ditandai belum lengkap jika ada pegawai aktif tanpa penetapan.
+
+Tahap ini belum mencatat realisasi pekerjaan/pelanggan, menerbitkan slip, menjadwalkan pembayaran, atau menilai kesesuaian upah minimum. Pengaturan dan riwayat dibatasi untuk admin pada server, tidak dikirim dalam bootstrap HR biasa.
