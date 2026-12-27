@@ -156,4 +156,48 @@ dl.profile-view dd,.profile-view dd{font-size:14px;margin:5px 0 0;white-space:pr
 .ui-record-detail{margin:3px 0 0}.ui-record-detail summary{font-size:12px}
 @media(max-width:900px){.ui-detail summary{min-height:32px;padding:7px 0}.ui-context{font-size:13px}}
 
+
+/* Insight-led dashboard — existing violet, lavender, warning and success palette. */
+.insight-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:stretch;gap:16px;margin-bottom:16px}
+.insight-grid>.panel{margin:0}
+.insight-hero{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(100px,10vw,144px);gap:12px;align-items:center;min-height:205px;padding:24px;background:#54166f;color:white;border:1px solid #54166f;border-radius:var(--hr-radius)}
+.insight-hero-body{min-width:0}
+.insight-hero-label{font-size:15px;font-weight:650;line-height:1.35;color:#e8d5f1}
+.insight-hero-value{display:block;margin:9px 0 3px;font-size:clamp(28px,3vw,44px);font-variant-numeric:tabular-nums;letter-spacing:-.7px;line-height:1.14;overflow-wrap:anywhere}
+.insight-hero-caption{margin:4px 0 10px;color:white;line-height:1.4;font-size:13px}
+.insight-breakdown{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0;list-style:none;margin:10px 0 0;color:#e8d5f1;font-size:12px;line-height:1.5}
+.insight-breakdown strong{color:white;font-variant-numeric:tabular-nums}
+.insight-context,.insight-empty{color:#e8d5f1;font-size:12px;line-height:1.5;margin:9px 0 0}
+.insight-ring{width:100%;aspect-ratio:1;position:relative;display:grid;place-items:center}
+.insight-ring svg{display:block;width:100%;height:100%;overflow:visible;fill:none}
+.insight-ring circle{stroke-width:9}.insight-ring-track{stroke:#b584d3}.insight-ring-value{stroke:#e3f7e9}
+.insight-ring-label{position:absolute;font-size:clamp(17px,2.3vw,25px);letter-spacing:-.6px;color:white;font-variant-numeric:tabular-nums}
+.insight-composition{display:flex;flex-direction:column;min-width:0}
+.insight-composition .section-head{margin-bottom:6px}
+.insight-composition .insight-subtitle{font-size:12px;color:var(--hr-muted);margin:0 0 6px}
+.insight-composition .dashboard-bars{gap:0}
+.insight-composition .dashboard-bars>div{grid-template-columns:minmax(0,1fr) minmax(36px,1fr) minmax(28px,auto);gap:8px;padding:7px 0}
+.insight-composition .dashboard-bars>div span{font-size:12px;line-height:1.35}
+.insight-composition .dashboard-bars meter{height:12px}
+.insight-priorities h2{font-size:17px;margin:0 0 12px;color:var(--hr-ink)}
+.insight-priority-grid.stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px;margin:0 0 20px}
+.insight-priority.stat{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:15px;color:var(--hr-ink);text-decoration:none;min-height:78px}
+.insight-priority .symbol{display:grid;place-items:center;width:40px;height:40px;padding:8px;border-radius:10px;flex-shrink:0}
+.insight-priority .symbol svg{width:22px;height:22px}
+.insight-priority-body{min-width:0;display:grid;gap:3px}
+.insight-priority .insight-priority-body small{display:block;font-size:13px;font-weight:650;line-height:1.35;color:var(--hr-ink);min-height:0;overflow-wrap:anywhere}
+.insight-priority-description{font-size:11px;line-height:1.4;color:var(--hr-muted)}
+.insight-priority.stat>strong{font-size:23px;color:var(--hr-violet);margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+.insight-priority-alert .symbol{color:#865300;background:#fff1d3}
+.insight-priority-alert.stat>strong{color:#865300}
+.insight-priority:hover{border-color:#b190ed;background:#fcfaff}
+#overview>.insight-management-link.panel{margin:0 0 20px}
+.management-controls .section-head{margin-bottom:12px}
+.management-controls .toolbar{margin-bottom:8px}
+.management-controls .ui-detail{margin-bottom:0}
+@media(max-width:1100px) and (min-width:901px){.insight-grid{grid-template-columns:1fr}}
+@media(max-width:900px){.insight-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.insight-hero{padding:18px;min-height:190px;grid-template-columns:minmax(0,1fr) minmax(94px,34%)}.insight-ring-label{font-size:21px}.insight-priority.stat{min-height:72px}.insight-priority .symbol{background:#f0e7fd}.insight-priority-alert .symbol{background:#fff1d3}.insight-priority .insight-priority-body small{min-height:0}.insight-priority.stat>strong{font-size:22px}.insight-management-link.panel{gap:4px}}
+@media(max-width:680px){.insight-grid{grid-template-columns:1fr}.insight-hero{grid-template-columns:minmax(0,1fr) clamp(98px,29vw,126px)}.insight-priority-grid.stats{grid-template-columns:1fr;gap:8px}.insight-priority.stat{padding:12px 14px}.management-controls .section-head button{font-size:12px}.management-controls .toolbar{gap:8px}}
+@media(max-width:360px){.insight-hero{padding:15px;gap:8px}.insight-hero-value{font-size:26px}}
+
 </style>
