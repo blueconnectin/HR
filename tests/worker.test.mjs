@@ -41,5 +41,17 @@ test('authenticated Worker to Apps Script fixture: employee write and retry retu
  const leave=await post('leaveRequestSave',{PEGAWAI_ID:manager.id,JENIS_ID:leaveType.body.id,JENIS_REVISI:1,MULAI_PADA:'2026-12-08',SAMPAI_PADA:'2026-12-08',HARI:1,requestId:crypto.randomUUID()});assert.equal(leave.response.status,200);
  const decision={ID:leave.body.id,STATUS:'APPROVED',PEMBERI_KEPUTUSAN:'Atasan uji',ALASAN_KEPUTUSAN:'Keputusan sintetis',REVISI:1,requestId:crypto.randomUUID()};assert.equal((await post('leaveDecision',decision)).response.status,200);assert.equal((await post('leaveDecision',decision)).body.duplicate,true);
  const leaveRead=await post('leaveRead',{year:2026});assert.equal(leaveRead.response.status,200);assert.equal(leaveRead.body.balances[0].SISA,2);assert.equal(leaveRead.body.records[0].STATUS,'APPROVED');assert.equal((await post('leaveHistory',{ID:leave.body.id})).body.history.length,2);
+ const report=(await post('saveEmployee',{...payload,NIP:'PORTAL-STAFF-UJI',NAMA:'Pegawai Portal Uji',ATASAN_ID:manager.id,requestId:crypto.randomUUID()})).body;
+ const employeePassword=crypto.randomUUID(),managerPassword=crypto.randomUUID();
+ assert.equal((await post('authCreateUser',{record:{name:'Portal Staff Uji',email:'portal-staff@example.test',role:'EMPLOYEE',employeeId:report.id,password:employeePassword}})).response.status,200);
+ assert.equal((await post('authCreateUser',{record:{name:'Portal Manager Uji',email:'portal-manager@example.test',role:'MANAGER',employeeId:manager.id,password:managerPassword}})).response.status,200);
+ const staffLogin=await post('authLogin',{record:{email:'portal-staff@example.test',password:employeePassword}});assert.equal(staffLogin.response.status,200);cookie=staffLogin.response.headers.get('Set-Cookie').split(';')[0];assert.equal(staffLogin.body.user.employeeId,report.id);
+ assert.equal((await post('bootstrap')).response.status,403);assert.equal((await post('payrollBootstrap')).response.status,403);
+ const self=await post('portalRead',{year:2026,PEGAWAI_ID:manager.id});assert.equal(self.response.status,200);assert.equal(self.body.profile.NAMA,'Pegawai Portal Uji');assert.equal(self.body.leave.length,0);
+ const req=await post('portalLeaveRequest',{JENIS_ID:leaveType.body.id,JENIS_REVISI:1,MULAI_PADA:'2026-12-12',SAMPAI_PADA:'2026-12-12',HARI:1,requestId:crypto.randomUUID()});assert.equal(req.response.status,200);
+ const managerLogin=await post('authLogin',{record:{email:'portal-manager@example.test',password:managerPassword}});assert.equal(managerLogin.response.status,200);cookie=managerLogin.response.headers.get('Set-Cookie').split(';')[0];
+ assert.equal((await post('portalRead',{year:2026})).body.inbox[0].ID,req.body.id);
+ assert.equal((await post('portalLeaveDecision',{ID:req.body.id,STATUS:'APPROVED',ALASAN_KEPUTUSAN:'Rujukan uji',REVISI:1,requestId:crypto.randomUUID()})).response.status,200);
+ assert.equal((await post('portalRead',{year:2026})).body.inbox.length,0);
  cookie='';assert.equal((await post('leaveRead',{year:2026})).response.status,401);assert.equal((await post('leaveDecision',decision)).response.status,401);assert.equal((await post('attendanceRead',{from:'2026-12-01',to:'2026-12-31'})).response.status,401);assert.equal((await post('bootstrap')).response.status,401);assert.equal((await post('saveDocumentRequirement',{NAMA:'Denied'})).response.status,401);
 });
