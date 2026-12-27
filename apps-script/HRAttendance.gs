@@ -38,10 +38,10 @@ function hrAttendanceHistory_(p){
  if(!/^[\w-]{1,80}$/.test(p.PEGAWAI_ID||'')||!hrDate_(p.TANGGAL))throw Error('DATA_TIDAK_VALID');
  return {history:hrAttendanceTable_('HR_Absensi',HR_ATTENDANCE_HEADERS_).filter(r=>r.PEGAWAI_ID===p.PEGAWAI_ID&&r.TANGGAL===p.TANGGAL).sort((a,b)=>Number(b.REVISI)-Number(a.REVISI)).map(hrAttendancePublic_)};
 }
-function hrAttendanceSave_(p,actor){
+function hrAttendanceSave_(p,actor,fingerprintOverride){
  if(typeof p.requestId!=='string'||!/^[a-f0-9-]{20,80}$/.test(p.requestId))throw Error('REQUEST_ID_TIDAK_VALID');
  const date=hrDate_(p.TANGGAL);if(!date||!p.PEGAWAI_ID||!p.SHIFT_ID)throw Error('LENGKAPI_ABSENSI');
- const rows=hrAttendanceTable_('HR_Absensi',HR_ATTENDANCE_HEADERS_),fingerprint=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([actor,p.PEGAWAI_ID,date,p.SHIFT_ID,p.MASUK||'',p.PULANG||'',p.CATATAN||'',p.ALASAN_KOREKSI||'',p.REVISI,p.SHIFT_REVISI])));
+ const rows=hrAttendanceTable_('HR_Absensi',HR_ATTENDANCE_HEADERS_),fingerprint=fingerprintOverride||Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([actor,p.PEGAWAI_ID,date,p.SHIFT_ID,p.MASUK||'',p.PULANG||'',p.CATATAN||'',p.ALASAN_KOREKSI||'',p.REVISI,p.SHIFT_REVISI])));
  const duplicate=rows.find(r=>r.REQUEST_ID===p.requestId);if(duplicate){if(duplicate.FINGERPRINT!==fingerprint)throw Error('REQUEST_CONFLICT');return {ok:true,id:duplicate.ID,duplicate:true};}
  const latest=hrAttendanceLatest_(rows),old=latest.find(r=>r.PEGAWAI_ID===p.PEGAWAI_ID&&r.TANGGAL===date),employee=hrRows_('HR_Pegawai').find(e=>e.ID===p.PEGAWAI_ID);
  if(!employee||(!old&&employee.AKTIF===false))throw Error('PEGAWAI_TIDAK_DITEMUKAN');

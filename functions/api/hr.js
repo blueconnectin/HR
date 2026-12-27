@@ -1,6 +1,6 @@
 const COOKIE='__Host-hr_session';
 const PUBLIC=new Set(['authConfig','authChallenge','authLogin','authSetup']);
-const AUTH_ACTIONS=new Set([...PUBLIC,'authMe','authLogout','authUsers','authCreateUser','authPassword','authSetActive']);
+const AUTH_ACTIONS=new Set([...PUBLIC,'authMe','authLogout','authUsers','authCreateUser','authPassword','authSetActive','authPortalRole']);
 const encoder=new TextEncoder();
 const json=(value,status=200,cookie)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(cookie?{'Set-Cookie':cookie}:{})}});
 export function hrCookie(token,age=28800){return COOKIE+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+age;}
@@ -37,7 +37,7 @@ export async function handleHR({request,env},fetchUpstream=fetch){
    payload.record={email,proof:await hrPassword(body.record?.password,challenge.salt)};
   }else if(['authSetup','authCreateUser','authPassword'].includes(action)){
    if(action!=='authSetup')await bridge({action:'authUsers',sessionToken});
-   const r=body.record||{},salt=randomSalt();payload.record={id:r.id,email:r.email,name:r.name,role:r.role,code:r.code,salt,proof:await hrPassword(r.password,salt)};
+   const r=body.record||{},salt=randomSalt();payload.record={id:r.id,email:r.email,name:r.name,role:r.role,employeeId:r.employeeId,code:r.code,salt,proof:await hrPassword(r.password,salt)};
   }else if(action==='authChallenge'){return json({error:'INVALID_ACTION'},400);
   }else {const {idToken,sessionToken:ignored,actor,uid,admin,...safe}=body;payload={...safe,...payload};}
   const result=await bridge(payload);
