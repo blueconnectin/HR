@@ -145,4 +145,15 @@ dl.profile-view dd,.profile-view dd{font-size:14px;margin:5px 0 0;white-space:pr
 }
 @media(max-width:390px){.pay-total{grid-template-columns:1fr}.pay-total>div{padding:12px}.pay-total strong{font-size:17px}}
 
+
+/* Progressive disclosure: keep the task and status in view; preserve secondary details on demand. */
+.ui-context{font-size:13px;line-height:1.5;color:var(--hr-muted);margin:10px 0 5px}
+.ui-detail{margin:6px 0 14px;min-width:0;font-size:13px;color:var(--hr-muted)}
+.ui-detail summary{display:list-item;cursor:pointer;width:fit-content;max-width:100%;padding:5px 0;color:#7031b5;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.ui-detail summary::marker{color:var(--hr-violet)}
+.ui-detail[open]>p{border-left:2px solid #d6bdf1;padding:8px 12px;background:#faf7fe;border-radius:0 9px 9px 0;margin:4px 0;color:var(--hr-muted);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.ui-detail summary:focus-visible{outline:3px solid #b190ed;outline-offset:2px;border-radius:4px}
+.ui-record-detail{margin:3px 0 0}.ui-record-detail summary{font-size:12px}
+@media(max-width:900px){.ui-detail summary{min-height:32px;padding:7px 0}.ui-context{font-size:13px}}
+
 </style>
