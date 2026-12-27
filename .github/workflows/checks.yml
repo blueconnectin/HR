@@ -13,3 +13,24 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node --check web/app.js
+  ui-layout:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm run build
+      - name: Install browser checks
+        run: npm install --prefix /tmp/hr-ui-check --no-package-lock --no-save @playwright/test
+      - name: Install Chromium
+        run: /tmp/hr-ui-check/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify HR UI, role navigation and viewport
+        run: NODE_PATH=/tmp/hr-ui-check/node_modules /tmp/hr-ui-check/node_modules/.bin/playwright test --config playwright.ui.config.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hr-ui-layout
+          path: test-results/
+          retention-days: 7

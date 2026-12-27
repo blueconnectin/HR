@@ -1,0 +1,52 @@
+const {test,expect}=require('@playwright/test');
+const fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'../web');
+const demo={employees:[{ID:'emp1',NIP:'UJI-001',NAMA:'Andi Contoh',EMAIL:'andi@example.invalid',DIVISI_ID:'d1',JABATAN_ID:'j1',STATUS_ID:'s1',AKTIF:true,REVISI:1,PROFIL:{}},{ID:'emp2',NIP:'UJI-002',NAMA:'Nama Pegawai Contoh dengan Teks Panjang',DIVISI_ID:'d1',JABATAN_ID:'j1',STATUS_ID:'s1',AKTIF:true,ATASAN_ID:'emp1',REVISI:1,PROFIL:{}}],divisions:[{ID:'d1',NAMA:'Operasional',AKTIF:true}],positions:[{ID:'j1',NAMA:'Teknisi',AKTIF:true}],statuses:[{ID:'s1',NAMA:'Kontrak',AKTIF:true}],contracts:[],documents:[],documentRequirements:[],storageReady:false};
+const month='2026-12',day='2026-12-27';
+const response=(action,body,role)=>{switch(action){
+case'authConfig':return {setupRequired:false};
+case'authMe':return {user:{name:'Akun Uji',email:'uji@example.invalid',role}};
+case'bootstrap':return demo;
+case'payrollBootstrap':return {initialized:true,schemes:[],references:[],assignments:[]};
+case'attendanceRead':return {shifts:[{ID:'shift1',NAMA:'Shift pagi contoh',MULAI:'08:00',SELESAI:'17:00',TOLERANSI_MENIT:10,AKTIF:true}],records:[]};
+case'leaveRead':return {types:[],records:[],balances:[],year:2026};
+case'payrunRead':return {period:body.period||month,total:{gross:150000000,deductions:5000000,net:145000000},records:[{ID:'run1',STATUS:'SUBMITTED',REVISI:1,snapshot:{name:'Pegawai Contoh',net:145000000},CATATAN_TINDAKAN:'Fixture pengujian'}],assignments:[]};
+case'kpiRead':return {periodId:'p1',periods:[{ID:'p1',NAMA:'Evaluasi akhir tahun contoh',AKTIF:true,MULAI_PADA:'2026-12-01',SAMPAI_PADA:day}],records:[{ID:'k1',STATUS:'PLAN',REVISI:1,snapshot:{name:'Pegawai Contoh',total:null}}]};
+case'dashboardRead':return {period:body.period||month,today:day,until:'2027-01-26',headcount:{total:2,active:2,inactive:0,withoutManager:1,divisions:[{label:'Operasional',count:2}],statuses:[{label:'Kontrak',count:2}]},contracts:{active:1,expiring:1,expired:0,future:0,missing:1,review:0},documents:{requiredRules:3,requiredChecks:6,missingRequired:1,needsReviewRequired:0,expiringRequired:1,expiredDocuments:0,expiringDocuments:1},attendance:{scheduled:20,complete:18,partial:1,notRecorded:1,lateRecorded:2,lateMeasured:20},leave:{overlaps:1,states:[{label:'PENDING',count:1}]},kpi:{evaluations:1,states:[{label:'PLAN',count:1}],finalCount:0,meanScore:null},...(role==='ADMIN'?{payroll:{records:2,finalCount:1,gross:150000000,deductions:5000000,net:145000000,states:[{label:'FINALIZED',count:1}]}}:{})};
+case'exchangeRead':return {period:body.period||month,batches:[],history:[]};
+case'portalRead':return {year:2026,today:day,profile:{NAMA:'Pegawai Contoh',NIP:'UJI-001',DIVISI:'Operasional',JABATAN:'Teknisi',STATUS:'Kontrak',EMAIL:'uji@example.invalid',TELEPON:'080000000000'},attendance:[],leave:[],balances:[],types:[],inbox:[],slips:[],kpiResults:[]};
+default:throw new Error('Unexpected action '+action);
+}};
+async function mount(page,role){
+ const errors=[],calls=[],unexpected=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',async route=>{
+  const req=route.request(),u=new URL(req.url());if(u.hostname!=='hr.test')return route.abort();
+  if(u.pathname==='/api/hr'){const b=JSON.parse(req.postData()||'{}');calls.push(b.action);try{return route.fulfill({json:response(b.action,b,role)});}catch(e){unexpected.push(e.message);return route.fulfill({status:400,json:{error:'HR_API_UNAVAILABLE'}});}}
+  const rel=u.pathname==='/'?'index.html':u.pathname.slice(1);if(!/^(index.html|app.js|styles.css|manifest.webmanifest|icons\/[a-zA-Z0-9._-]+)$/.test(rel))return route.fulfill({status:404});
+  const file=path.join(root,rel);return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
+ });
+ await page.goto('https://hr.test/');await expect(page.locator('#hr-app')).toBeVisible();await expect(page.locator('#login-view')).toBeHidden();return {errors,calls,unexpected};
+}
+async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page must fit viewport').toBe(true);}
+async function snap(page,info,name){await page.evaluate(async()=>{await document.fonts.ready;for(const el of document.getAnimations())el.finish();if(document.activeElement instanceof HTMLElement)document.activeElement.blur();window.scrollTo(0,0);});await page.screenshot({path:info.outputPath(name+'.png'),fullPage:true,animations:'disabled'});}
+async function go(page,view,nav='nav'){await page.locator(nav+' a[href="#'+view+'"]:visible').first().click();await expect(page.locator('#'+view)).toBeVisible();}
+for(const width of [360,430,768,1366])test('admin modules remain themed, responsive and clickable '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,'ADMIN');
+ await expect(page.locator('#overview .stats')).toBeVisible();await expect(page.locator('#overview .stat').first()).toHaveCSS('border-top-color','rgb(233, 224, 243)');await noOverflow(page);
+ if(width<=900){await expect(page.locator('#mobile-nav')).toBeVisible();await expect(page.locator('#desktop-nav')).toBeHidden();await expect(page.locator('#mobile-nav a')).toHaveCount(4);}else{await expect(page.locator('#desktop-nav')).toBeVisible();}
+ await snap(page,info,'beranda');await go(page,'employees');await expect(page.locator('#employees .panel')).toBeVisible();await noOverflow(page);await snap(page,info,'pegawai');
+ await go(page,'documents');await expect(page.locator('#documents .panel').first()).toBeVisible();await noOverflow(page);await snap(page,info,'dokumen');
+ await go(page,'masters');await expect(page.locator('#masters>a.pay-entry')).toHaveCount(8);await noOverflow(page);await snap(page,info,'lainnya');
+ for(const [view,heading]of [['organization','Bagan organisasi'],['attendance','Jadwal shift'],['leave','Permohonan cuti, izin & sakit'],['payroll','Penetapan per pegawai'],['payruns','Payroll periode'],['kpi','Periode KPI'],['management','Ringkasan Manajemen'],['exchange','Pertukaran data manual']]){
+  await go(page,'masters');await page.locator('#masters>a[href="#'+view+'"]').click();await expect(page.locator('#'+view)).toBeVisible();await expect(page.locator('#'+view)).toContainText(heading);await noOverflow(page);await expect(page.locator('#'+view+' .panel').first()).toHaveCSS('border-top-color','rgb(233, 224, 243)');
+  if(view==='payruns'){for(const p of await page.locator('#payruns .pay-total strong').evaluateAll(nodes=>nodes.map(n=>{const r=document.createRange();r.selectNodeContents(n);return {text:n.textContent,lines:new Set(Array.from(r.getClientRects()).filter(x=>x.width>0).map(x=>Math.round(x.top))).size,within:n.scrollWidth<=n.clientWidth+1};}))){expect(p.lines,p.text+' should stay one line').toBe(1);expect(p.within).toBe(true);}}
+  await snap(page,info,view);
+ }
+ expect(errors).toEqual([]);expect(unexpected).toEqual([]);expect(calls).not.toContain('saveEmployee');
+});
+for(const [role,width]of [['EMPLOYEE',430],['FINANCE',430],['MANAGER',430],['HR',430]])test('restricted role nav stays scoped '+role,async({page},info)=>{
+ await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,role);
+ if(role==='HR'){await expect(page.locator('#overview .stats')).toBeVisible();await go(page,'masters');await expect(page.locator('#masters>a[href="#management"]')).toBeVisible();for(const href of ['payroll','payruns','exchange'])await expect(page.locator('#masters>a[href="#'+href+'"]')).toHaveCount(0);}
+ else{await expect(page.locator('#portal')).toContainText('Profil saya');await expect(page.locator('#mobile-nav a[href="#employees"]')).toHaveCount(0);await expect(page.locator('#mobile-nav a')).toHaveCount(role==='EMPLOYEE'?1:2);if(role==='FINANCE'){await go(page,'payruns');await expect(page.locator('#payruns')).toContainText('Payroll periode');await expect(page.locator('#payrun-add')).toHaveCount(0);}if(role==='MANAGER'){await go(page,'kpi');await expect(page.locator('#kpi')).toContainText('Evaluasi pegawai');await expect(page.locator('#kpi-add-period')).toHaveCount(0);}expect(calls).not.toContain('bootstrap');}
+ await noOverflow(page);await snap(page,info,role.toLowerCase());expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
