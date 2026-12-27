@@ -12,7 +12,7 @@ function hrAuthRandom_(){return (Utilities.getUuid()+Utilities.getUuid()).replac
 function hrAuthEqual_(a,b){a=String(a);b=String(b);let d=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)d|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);return d===0;}
 function hrAuthEmail_(v){if(typeof v!=='string'||v.length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(v.trim()))throw Error('INVALID_EMAIL');const email=v.trim().toLowerCase();if(/^[=+@-]/.test(email))throw Error('INVALID_EMAIL');return email;}
 function hrAuthProof_(v){if(typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v))throw Error('INVALID_PASSWORD_PROOF');return v;}
-function hrAuthPortalRole_(role){return ['EMPLOYEE','MANAGER'].includes(role);}
+function hrAuthPortalRole_(role){return ['EMPLOYEE','MANAGER','FINANCE'].includes(role);}
 function hrAuthPublic_(r){return {id:r[0],email:r[1],name:String(r[2]).replace(/^'/,''),role:r[3],active:r[4]===true||r[4]===1,...(hrAuthPortalRole_(r[3])?{employeeId:String(r[12]||'')}: {})};}
 function hrAuthBoundEmployee_(row,rows){
  if(!hrAuthPortalRole_(row[3]))return null;
@@ -66,7 +66,7 @@ function hrAuthDispatch_(p){
   if(who.role!=='ADMIN')throw Error('ADMIN_REQUIRED');
   if(action==='authUsers')return {users:rows.map(hrAuthPublic_)};
   if(action==='authCreateUser'){
-   const email=hrAuthEmail_(x.email),name=String(x.name||'').trim(),salt=String(x.salt||'');if(!name||name.length>100||!['ADMIN','HR','EMPLOYEE','MANAGER'].includes(x.role)||!/^[a-f0-9]{64}$/.test(salt))throw Error('INVALID_ACCOUNT');
+   const email=hrAuthEmail_(x.email),name=String(x.name||'').trim(),salt=String(x.salt||'');if(!name||name.length>100||!['ADMIN','HR','EMPLOYEE','MANAGER','FINANCE'].includes(x.role)||!/^[a-f0-9]{64}$/.test(salt))throw Error('INVALID_ACCOUNT');
    if(rows.some(r=>r[1]===email))throw Error('EMAIL_EXISTS');const id='HRU-'+Utilities.getUuid();
    let employeeId='';if(hrAuthPortalRole_(x.role)){
     employeeId=x.employeeId;const e=hrRows_('HR_Pegawai').find(e=>e.ID===employeeId&&e.AKTIF!==false);if(typeof employeeId!=='string'||!e)throw Error('PEGAWAI_TIDAK_DITEMUKAN');
