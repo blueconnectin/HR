@@ -362,7 +362,7 @@ function openOwnKpi(id){
 let managementState=null,managementPending=null,exchangeState=null,exchangePending=null;
 const managementAllowed=()=>['ADMIN','HR'].includes(currentUser?.role),exchangeAllowed=()=>currentUser?.role==='ADMIN';
 const dashPeriod=()=>portalDate().slice(0,7),dashNumeric=v=>new Intl.NumberFormat('id-ID').format(v);
-function dashCards(entries){return '<div class="org-summary dashboard-summary">'+entries.map(([l,n])=>'<div><small>'+esc(l)+'</small><strong>'+esc(n===null?'—':n)+'</strong></div>').join('')+'</div>';}
+function dashCards(entries){return '<div class="org-summary dashboard-summary">'+entries.map(([l,n])=>'<div'+(typeof n==='string'&&/^Rp\s/.test(n)?' class="dash-currency"':'')+'><small>'+esc(l)+'</small><strong>'+esc(n===null?'—':n)+'</strong></div>').join('')+'</div>';}
 function dashBars(rows){const max=Math.max(1,...rows.map(x=>x.count));return rows.length?'<div class="dashboard-bars">'+rows.map(r=>'<div><span>'+esc(r.label)+'</span><meter min="0" max="'+max+'" value="'+esc(r.count)+'">'+esc(r.count)+'</meter><strong>'+esc(r.count)+'</strong></div>').join('')+'</div>':'<p class="empty">Belum ada data tercatat.</p>';}
 function dashStatusRows(rows,labels){return rows.map(r=>({label:labels[r.label]||r.label,count:r.count}));}
 function dashCSVCell(v){let s=String(v??'');if(/^[\s]*[=+@\-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}

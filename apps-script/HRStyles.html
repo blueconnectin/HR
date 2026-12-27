@@ -124,4 +124,25 @@ dl.profile-view dd,.profile-view dd{font-size:14px;margin:5px 0 0;white-space:pr
 }
 @media print{body.print-slip .payrun-summary dl>div,body.print-slip dl.profile-view>div{background:white;border:0;padding:0}}
 
+
+/* Keep short status labels intact next to long names, and reserve space for amounts. */
+.row>.pill,.org-row>.pill,.contract-attention>.pill{flex:0 0 auto;max-width:min(44%,160px);word-break:normal;overflow-wrap:anywhere}
+#overview .table-wrap table{table-layout:fixed}
+#overview .table-wrap th:first-child{width:42%}
+#overview .table-wrap th:nth-child(2){width:20%}
+#overview .table-wrap th:nth-child(3){width:18%}
+#overview .table-wrap th:nth-child(4){width:20%}
+#overview .table-wrap td .pill{white-space:normal;max-width:100%}
+.dashboard-summary:has(.dash-currency){grid-template-columns:repeat(6,minmax(0,1fr))}
+.dashboard-summary:has(.dash-currency)>div:not(.dash-currency){grid-column:span 3}
+.dashboard-summary:has(.dash-currency)>.dash-currency{grid-column:span 2}
+.dashboard-summary .dash-currency strong{font-size:clamp(15px,1.4vw,20px);letter-spacing:-.25px;color:#6426a4}
+@media(max-width:900px){
+ .dashboard-summary:has(.dash-currency){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dashboard-summary:has(.dash-currency)>div:not(.dash-currency){grid-column:auto}
+ .dashboard-summary:has(.dash-currency)>.dash-currency{grid-column:1/-1}
+ .dashboard-summary .dash-currency strong{font-size:clamp(16px,4.2vw,20px)}
+}
+@media(max-width:390px){.pay-total{grid-template-columns:1fr}.pay-total>div{padding:12px}.pay-total strong{font-size:17px}}
+
 </style>
