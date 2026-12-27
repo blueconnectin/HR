@@ -46,7 +46,31 @@ function hrContractSave_(p,actor){
 // Journal stays in the same private workbook. Before-images are cleared after a confirmed outcome.
 const HR_EMPLOYEE_TXN_HEADERS_=['ID','FINGERPRINT','PEGAWAI_ID','STATUS','AKTOR','WAKTU','SNAPSHOT'];
 const HR_AUDIT_HEADERS_=['WAKTU','AKTOR','AKSI','TARGET'];
-const HR_EMPLOYEE_TXN_SHEETS_=['HR_Pegawai','HR_Profil','HR_Kontrak'];
+const HR_EMPLOYEE_TXN_SHEETS_=['HR_Pegawai','HR_Profil','HR_Kontrak','HR_RiwayatKepegawaian'];
+// Immutable employment snapshots. Dates are observation times, not backdated effective dates.
+const HR_EMPLOYMENT_HISTORY_HEADERS_=['ID','PEGAWAI_ID','JENIS','DICATAT_PADA','AKTOR','DIVISI_DARI_ID','DIVISI_DARI_NAMA','DIVISI_KE_ID','DIVISI_KE_NAMA','JABATAN_DARI_ID','JABATAN_DARI_NAMA','JABATAN_KE_ID','JABATAN_KE_NAMA','STATUS_DARI_ID','STATUS_DARI_NAMA','STATUS_KE_ID','STATUS_KE_NAMA','AKTIF_DARI','AKTIF_KE','CATATAN'];
+const HR_EMPLOYMENT_MASTER_=[['DIVISI','HR_Divisi'],['JABATAN','HR_Jabatan'],['STATUS','HR_Status']];
+function hrEmploymentHistory_(id){
+ if(typeof id!=='string'||!/^[\w-]{1,80}$/.test(id))throw Error('ID_TIDAK_VALID');
+ if(!hrRows_('HR_Pegawai').some(e=>e.ID===id))throw Error('PEGAWAI_TIDAK_DITEMUKAN');
+ const sh=hrBook_().getSheetByName('HR_RiwayatKepegawaian');
+ if(!sh||!sh.getLastRow())return {history:[]};
+ // A read never creates a journal nor repairs an unexpected header silently.
+ const headers=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0];
+ if(JSON.stringify(headers)!==JSON.stringify(HR_EMPLOYMENT_HISTORY_HEADERS_))throw Error('HEADER_TIDAK_SESUAI');
+ // Reverse append order preserves same-timestamp changes and no data from other employees is returned.
+ return {history:hrRows_('HR_RiwayatKepegawaian').filter(r=>r.PEGAWAI_ID===id).reverse()};
+}
+function hrEmploymentChange_(old,current,masters,note,actor,time){
+ const changed=!old||HR_EMPLOYMENT_MASTER_.some(([key])=>old[key+'_ID']!==current[key+'_ID'])||(old.AKTIF!==false)!==current.AKTIF;
+ if(!changed){if(note)throw Error('CATATAN_TANPA_PERUBAHAN');return null;}
+ const row={ID:Utilities.getUuid(),PEGAWAI_ID:current.ID,JENIS:old?'PERUBAHAN':'PENCATATAN_AWAL',DICATAT_PADA:time,AKTOR:actor,AKTIF_DARI:old?old.AKTIF!==false:'',AKTIF_KE:current.AKTIF,CATATAN:note};
+ for(const [key] of HR_EMPLOYMENT_MASTER_){
+  const before=old?.[key+'_ID']||'',after=current[key+'_ID']||'',lookup=value=>masters[key].find(m=>m.ID===value)?.NAMA||'';
+  row[key+'_DARI_ID']=before;row[key+'_DARI_NAMA']=lookup(before);row[key+'_KE_ID']=after;row[key+'_KE_NAMA']=lookup(after);
+ }
+ return {name:'HR_RiwayatKepegawaian',data:row};
+}
 function hrFlush_(){SpreadsheetApp.flush();}
 function hrTxnJournal_(create){
  const existing=hrBook_().getSheetByName('HR_TransaksiPegawai');
@@ -64,7 +88,7 @@ function hrStable_(value){
 }
 function hrEmployeeFingerprint_(p,actor){
  // Only accepted employee fields; never include session tokens or unrelated request metadata.
- const fields=['ID','REVISI','NIP','NAMA','EMAIL','TELEPON','DIVISI_ID','JABATAN_ID','STATUS_ID','TANGGAL_MASUK','AKTIF','PROFIL','MULAI_KONTRAK','BERAKHIR_PADA'];
+ const fields=['ID','REVISI','NIP','NAMA','EMAIL','TELEPON','DIVISI_ID','JABATAN_ID','STATUS_ID','TANGGAL_MASUK','AKTIF','PROFIL','MULAI_KONTRAK','BERAKHIR_PADA','CATATAN_MUTASI'];
  const payload=Object.fromEntries(fields.filter(k=>Object.prototype.hasOwnProperty.call(p,k)).map(k=>[k,p[k]]));
  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(hrStable_({actor,payload}))));
 }
@@ -127,21 +151,25 @@ function hrEmployeeWrite_(writes,actor,id,requestId,fingerprint,prior){
 }
 function hrUpsert_(name,data){const sh=hrBook_().getSheetByName(name);if(!sh)throw Error('JALANKAN_SETUP_HR');const values=sh.getDataRange().getValues(),headers=values[0];let row=values.findIndex((r,i)=>i>0&&String(r[0])===data.ID);if(row>0){const old=Object.fromEntries(headers.map((h,i)=>[h,values[row][i]]));if('REVISI' in old&&Number(data.REVISI)!==Number(old.REVISI))throw Error('DATA_BERUBAH_MUAT_ULANG');data={...old,...data};}if('REVISI' in data)data.REVISI=Number(data.REVISI||0)+1;const record=headers.map(h=>data[h]===undefined?'':data[h]);if(row>0)sh.getRange(row+1,1,1,headers.length).setValues([record]);else sh.appendRow(record);return data.ID;}
 function hrRequest(action,p){hrOwner_();return hrWithBook_(()=>hrDispatch_(action,p||{},Session.getActiveUser().getEmail()));}
-function hrDispatch_(action,p,actor){const lock=LockService.getScriptLock();lock.waitLock(30000);try{hrTxnRecover_();if(action==='bootstrap')return {user:actor,employees:hrProfileEmployees_(),divisions:hrRows_('HR_Divisi'),positions:hrRows_('HR_Jabatan'),statuses:hrRows_('HR_Status'),documents:hrDocumentList_(),contracts:hrContractList_(),storageReady:!!PropertiesService.getScriptProperties().getProperty('HR_DOCS_FOLDER_ID')};if(action==='downloadDocument')return hrDownloadDocument_(p);if(action==='saveContract')return hrContractSave_(p,actor);let id=p.ID||Utilities.getUuid();if(p.ID&&!/^[\w-]{1,80}$/.test(p.ID))throw Error('ID_TIDAK_VALID');if(action==='saveMaster'){const names={divisions:'HR_Divisi',positions:'HR_Jabatan',statuses:'HR_Status'};if(!names[p.kind])throw Error('JENIS_TIDAK_VALID');const name=hrText_(p.NAMA);if(!name)throw Error('NAMA_WAJIB');if(hrRows_(names[p.kind]).some(r=>r.ID!==id&&String(r.NAMA).toLowerCase()===name.toLowerCase()))throw Error('NAMA_SUDAH_ADA');hrUpsert_(names[p.kind],{ID:id,NAMA:name,AKTIF:p.AKTIF!==false,REVISI:p.REVISI||0});}
+function hrDispatch_(action,p,actor){const lock=LockService.getScriptLock();lock.waitLock(30000);try{hrTxnRecover_();if(action==='bootstrap')return {user:actor,employees:hrProfileEmployees_(),divisions:hrRows_('HR_Divisi'),positions:hrRows_('HR_Jabatan'),statuses:hrRows_('HR_Status'),documents:hrDocumentList_(),contracts:hrContractList_(),storageReady:!!PropertiesService.getScriptProperties().getProperty('HR_DOCS_FOLDER_ID')};if(action==='employmentHistory')return hrEmploymentHistory_(p.PEGAWAI_ID);if(action==='downloadDocument')return hrDownloadDocument_(p);if(action==='saveContract')return hrContractSave_(p,actor);let id=p.ID||Utilities.getUuid();if(p.ID&&!/^[\w-]{1,80}$/.test(p.ID))throw Error('ID_TIDAK_VALID');if(action==='saveMaster'){const names={divisions:'HR_Divisi',positions:'HR_Jabatan',statuses:'HR_Status'};if(!names[p.kind])throw Error('JENIS_TIDAK_VALID');const name=hrText_(p.NAMA);if(!name)throw Error('NAMA_WAJIB');if(hrRows_(names[p.kind]).some(r=>r.ID!==id&&String(r.NAMA).toLowerCase()===name.toLowerCase()))throw Error('NAMA_SUDAH_ADA');hrUpsert_(names[p.kind],{ID:id,NAMA:name,AKTIF:p.AKTIF!==false,REVISI:p.REVISI||0});}
 else if(action==='saveEmployee'){
  const requestId=p.requestId===undefined?Utilities.getUuid():p.requestId;if(typeof requestId!=='string'||!/^[a-f0-9-]{20,80}$/.test(requestId))throw Error('REQUEST_ID_TIDAK_VALID');
  const fingerprint=hrEmployeeFingerprint_(p,actor),prior=hrTxnRows_(hrTxnJournal_(false)).find(t=>t.requestId===requestId);
  if(prior){if(prior.fingerprint!==fingerprint)throw Error('REQUEST_CONFLICT');if(prior.status==='COMMITTED')return {ok:true,id:prior.id,duplicate:true};id=prior.id;}
  const name=hrText_(p.NAMA);if(!name)throw Error('NAMA_WAJIB');const email=hrText_(p.EMAIL||'');if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('EMAIL_TIDAK_VALID');const nip=hrText_(p.NIP||'',50);if(!nip)throw Error('NIP_WAJIB');
  const employees=hrRows_('HR_Pegawai'),old=employees.find(r=>r.ID===id);if(p.ID&&!old)throw Error('PEGAWAI_TIDAK_DITEMUKAN');if(old&&Number(p.REVISI)!==Number(old.REVISI))throw Error('DATA_BERUBAH_MUAT_ULANG');if(employees.some(r=>r.ID!==id&&String(r.NIP).toLowerCase()===nip.toLowerCase()))throw Error('NIP_SUDAH_ADA');
- for(const [field,sheet] of [['DIVISI_ID','HR_Divisi'],['JABATAN_ID','HR_Jabatan'],['STATUS_ID','HR_Status']])if(!hrRows_(sheet).some(r=>r.ID===p[field]&&(r.AKTIF===true||old&&old[field]===r.ID)))throw Error('PILIH_MASTER_DATA_VALID');
+ const masters={};for(const [key,sheet] of HR_EMPLOYMENT_MASTER_){const field=key+'_ID';masters[key]=hrRows_(sheet);if(!masters[key].some(r=>r.ID===p[field]&&(r.AKTIF===true||old&&old[field]===r.ID)))throw Error('PILIH_MASTER_DATA_VALID');}
+ if(p.AKTIF!==undefined&&typeof p.AKTIF!=='boolean')throw Error('DATA_TIDAK_VALID');const active=p.AKTIF===undefined?(old?old.AKTIF!==false:true):p.AKTIF,note=hrText_(p.CATATAN_MUTASI===undefined?'':p.CATATAN_MUTASI,300);
  const oldProfile=hrRows_('HR_Profil').find(r=>r.PEGAWAI_ID===id),profile=hrProfileInput_(p.PROFIL,oldProfile),existingContract=hrContractLatest_(hrRows_('HR_Kontrak'),id);
  const contractStart=hrDate_(p.MULAI_KONTRAK===undefined?existingContract?.MULAI_PADA||'':p.MULAI_KONTRAK),end=hrDate_(p.BERAKHIR_PADA===undefined?existingContract?.BERAKHIR_PADA||'':p.BERAKHIR_PADA),phone=hrPhone_(p.TELEPON||''),start=hrDate_(p.TANGGAL_MASUK||'');
  if(end&&(start&&end<start||contractStart&&end<contractStart)||start&&contractStart&&contractStart<start)throw Error('KONTRAK_SEBELUM_MASUK');
  if(old&&(contractStart!==(existingContract?.MULAI_PADA||'')||end!==(existingContract?.BERAKHIR_PADA||'')))throw Error('GUNAKAN_MENU_KONTRAK');
- hrExtra_();hrEnsureProfile_();const now=new Date().toISOString();
- const writes=[{name:'HR_Pegawai',data:{ID:id,NIP:nip,NAMA:name,EMAIL:email,TELEPON:phone,DIVISI_ID:p.DIVISI_ID,JABATAN_ID:p.JABATAN_ID,STATUS_ID:p.STATUS_ID,TANGGAL_MASUK:start,AKTIF:p.AKTIF!==false,REVISI:p.REVISI||0,DIBUAT_PADA:old?old.DIBUAT_PADA:now,DIUBAH_PADA:now}},{name:'HR_Profil',data:{...profile,ID:id,PEGAWAI_ID:id,REVISI:oldProfile?oldProfile.REVISI:0,DIUBAH_PADA:now}}];
+ const now=new Date().toISOString();
+ const writes=[{name:'HR_Pegawai',data:{ID:id,NIP:nip,NAMA:name,EMAIL:email,TELEPON:phone,DIVISI_ID:p.DIVISI_ID,JABATAN_ID:p.JABATAN_ID,STATUS_ID:p.STATUS_ID,TANGGAL_MASUK:start,AKTIF:active,REVISI:p.REVISI||0,DIBUAT_PADA:old?old.DIBUAT_PADA:now,DIUBAH_PADA:now}},{name:'HR_Profil',data:{...profile,ID:id,PEGAWAI_ID:id,REVISI:oldProfile?oldProfile.REVISI:0,DIUBAH_PADA:now}}];
  if(!old&&(contractStart||end))writes.push({name:'HR_Kontrak',data:{ID:Utilities.getUuid(),PEGAWAI_ID:id,BERAKHIR_PADA:end,MULAI_PADA:contractStart,JENIS_KONTRAK:profile.JENIS_KONTRAK,DIBUAT_PADA:now,AKTOR:actor}});
+ const history=hrEmploymentChange_(old,writes[0].data,masters,note,actor,now);
+ hrExtra_();hrEnsureProfile_();
+ if(history){hrEnsureColumns_('HR_RiwayatKepegawaian',HR_EMPLOYMENT_HISTORY_HEADERS_,[]);writes.push(history);}
  return hrEmployeeWrite_(writes,actor,id,requestId,fingerprint,prior);
 }
 else if(action==='uploadDocument')return hrManagedUpload_(p,actor);

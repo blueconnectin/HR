@@ -79,3 +79,11 @@ Tahap ini belum mencatat realisasi pekerjaan/pelanggan, menerbitkan slip, menjad
 - Handle workbook digunakan kembali dalam satu permintaan; profil dan dokumen dicocokkan dengan indeks Map tanpa mengubah hasil legacy. Benchmark fixture mengukur jumlah openById, bukan jaminan latensi produksi. Pembacaan bootstrap dan payroll menunggu pemulihan transaksi di bawah lock.
 - Cloudflare mempertahankan variabel runtime dashboard dan deployment baru mensyaratkan secret `HR_APPS_SCRIPT_URL`; hanya nama secret ada di repo. Secret bernilai URL Apps Script tetap di dashboard. Referensi: https://developers.cloudflare.com/workers/configuration/secrets/
 - Uji regresi mencakup gagal simpan profil/kontrak/audit, gagal memfinalisasi jurnal, retry setelah respons hilang, pemulihan sebelum bootstrap, akses anonim, dan alur Worker → Apps Script memakai data sintetis. Migrasi produksi berlangsung lazily, tanpa memasukkan data contoh. Jangan deploy sebelum memverifikasi akses login rilis sebelumnya.
+
+### Sprint 3 — riwayat kepegawaian
+
+- Profil pegawai memiliki riwayat pencatatan awal dan perubahan divisi, jabatan, status kepegawaian serta keaktifan. Nama dan ID master lama/baru disimpan sebagai snapshot; rename master setelahnya tidak menimpa riwayat.
+- Edit pegawai tetap langsung berlaku sesuai perilaku sebelumnya, tanpa approval atau tanggal efektif terjadwal. Tanggal pada riwayat adalah waktu pencatatan, bukan tanggal efektif yang dikira-kira. Catatan mutasi opsional maksimal 300 karakter hanya disimpan bila ada perubahan kepegawaian.
+- Pegawai lama tanpa riwayat tidak diberi catatan rekayasa; perubahan pertama menyimpan nilai lama yang benar-benar ada pada saat pengeditan. Edit kontak/nama biasa tidak membuat event baru. Kontrak, gaji dan izin tetap mengikuti modul masing-masing.
+- Sheet privat HR_RiwayatKepegawaian dibuat aditif pada penulisan pertama. Riwayat disimpan bersama pegawai dan profil melalui jurnal transaksi Sprint 2; kegagalan satu langkah memulihkan semua baris terkait. Riwayat diambil per pegawai melalui API tersendiri setelah autentikasi dan tidak menambah payload bootstrap.
+- Jika rollback versi aplikasi diperlukan, pastikan semua transaksi PREPARED telah dipulihkan dengan versi ini sebelum menurunkan backend. Jangan mengedit jurnal atau riwayat langsung melalui spreadsheet.

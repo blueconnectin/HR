@@ -22,5 +22,7 @@ test('authenticated Worker to Apps Script fixture: employee write and retry retu
  const first=await post('saveEmployee',payload);assert.equal(first.response.status,200);
  const retry=await post('saveEmployee',payload);assert.equal(retry.response.status,200);assert.equal(retry.body.id,first.body.id);assert(retry.body.duplicate);
  const after=await post('bootstrap');assert.equal(after.body.employees.length,1);assert(!JSON.stringify(after.body).includes('SNAPSHOT'));
+ const e=after.body.employees[0],history=await post('employmentHistory',{PEGAWAI_ID:e.ID});assert.equal(history.response.status,200);assert.equal(history.body.history.length,1);assert.equal(history.body.history[0].JENIS,'PENCATATAN_AWAL');
+ const inactive=await post('saveEmployee',{...e,AKTIF:false,requestId:crypto.randomUUID(),CATATAN_MUTASI:'Perubahan uji'});assert.equal(inactive.response.status,200);const updated=await post('employmentHistory',{PEGAWAI_ID:e.ID});assert.equal(updated.body.history.length,2);assert.equal(updated.body.history[0].AKTIF_KE,false);
  cookie='';assert.equal((await post('bootstrap')).response.status,401);
 });
