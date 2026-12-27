@@ -1,0 +1,1 @@
+module.exports={testDir:'./tests',testMatch:'ui-layout.spec.cjs',timeout:60000,workers:1,reporter:'line',use:{browserName:'chromium',headless:true,screenshot:'only-on-failure',trace:'retain-on-failure'}};
