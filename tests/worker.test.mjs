@@ -24,5 +24,13 @@ test('authenticated Worker to Apps Script fixture: employee write and retry retu
  const after=await post('bootstrap');assert.equal(after.body.employees.length,1);assert(!JSON.stringify(after.body).includes('SNAPSHOT'));
  const e=after.body.employees[0],history=await post('employmentHistory',{PEGAWAI_ID:e.ID});assert.equal(history.response.status,200);assert.equal(history.body.history.length,1);assert.equal(history.body.history[0].JENIS,'PENCATATAN_AWAL');
  const inactive=await post('saveEmployee',{...e,AKTIF:false,requestId:crypto.randomUUID(),CATATAN_MUTASI:'Perubahan uji'});assert.equal(inactive.response.status,200);const updated=await post('employmentHistory',{PEGAWAI_ID:e.ID});assert.equal(updated.body.history.length,2);assert.equal(updated.body.history[0].AKTIF_KE,false);
- cookie='';assert.equal((await post('bootstrap')).response.status,401);
+ const manager=(await post('saveEmployee',{...payload,NIP:'TEST-MANAGER',NAMA:'Atasan Uji',requestId:crypto.randomUUID()})).body;
+ const current=(await post('bootstrap')).body.employees.find(x=>x.ID===e.ID);const assigned=await post('saveEmployee',{...current,ATASAN_ID:manager.id,requestId:crypto.randomUUID()});assert.equal(assigned.response.status,200);
+ const relations=(await post('bootstrap')).body.employees;assert.equal(relations.find(x=>x.ID===e.ID).ATASAN_ID,manager.id);
+ const rule=await post('saveDocumentRequirement',{NAMA:'Kontrak',WAJIB:true,PERLU_TANGGAL:true,AKTIF:true});assert.equal(rule.response.status,200);
+ const doc=await post('saveDocument',{PEGAWAI_ID:e.ID,NAMA:'Kontrak uji',JENIS:'Kontrak',DRIVE_FILE_ID:'test-fixture-file-id'});assert.equal(doc.response.status,200);
+ const snapshot=(await post('bootstrap')).body;assert.equal(snapshot.documentRequirements.length,1);const docRecord=snapshot.documents[0];
+ assert.equal((await post('saveDocumentExpiry',{ID:docRecord.ID,EXPECTED_BERLAKU_SAMPAI:'',BERLAKU_SAMPAI:'2027-01-01'})).response.status,200);
+ assert.equal((await post('bootstrap')).body.documents[0].BERLAKU_SAMPAI,'2027-01-01');
+ cookie='';assert.equal((await post('bootstrap')).response.status,401);assert.equal((await post('saveDocumentRequirement',{NAMA:'Denied'})).response.status,401);
 });

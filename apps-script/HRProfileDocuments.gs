@@ -14,6 +14,31 @@ function hrPhone_(value){if(value===undefined||value===null||value==='')return '
 function hrProfileInput_(input,old){if(input===undefined)input=old||{};if(!input||typeof input!=='object'||Array.isArray(input))throw Error('PROFIL_TIDAK_VALID');const kind=hrText_(input.JENIS_KONTRAK||'',30);if(kind&&!['PKWT','PKWTT','MAGANG','FREELANCE','LAINNYA'].includes(kind))throw Error('JENIS_KONTRAK_TIDAK_VALID');return {ALAMAT:hrText_(input.ALAMAT||'',1000),KONTAK_DARURAT_NAMA:hrText_(input.KONTAK_DARURAT_NAMA||'',120),KONTAK_DARURAT_HUBUNGAN:hrText_(input.KONTAK_DARURAT_HUBUNGAN||'',60),KONTAK_DARURAT_TELEPON:hrPhone_(input.KONTAK_DARURAT_TELEPON||''),JENIS_KONTRAK:kind};}
 function hrProfileEmployees_(){const profiles=new Map();for(const p of hrRows_('HR_Profil'))if(!profiles.has(p.PEGAWAI_ID))profiles.set(p.PEGAWAI_ID,p);return hrRows_('HR_Pegawai').map(e=>({...e,PROFIL:profiles.get(e.ID)||{}}));}
 function hrDocumentList_(){const uploads=new Map();for(const u of hrRows_('HR_Unggahan')){const key=JSON.stringify([u.ID,u.DRIVE_FILE_ID]);if(u.STATUS==='SIAP'&&!uploads.has(key))uploads.set(key,u);}return hrRows_('HR_Dokumen').map(d=>{const u=uploads.get(JSON.stringify([d.ID,d.DRIVE_FILE_ID]));return {...d,MANAGED_UPLOAD:!!u,...(u?{MIME_TYPE:u.MIME_TYPE,UKURAN_BYTES:Number(u.UKURAN_BYTES),NAMA_FILE:u.NAMA_FILE}:{})};});}
+// Company-specific requirements are configured by HR; no mandatory document list is assumed.
+const HR_DOCUMENT_REQUIREMENT_HEADERS_=['ID','NAMA','WAJIB','PERLU_TANGGAL','AKTIF','REVISI'];
+function hrDocumentRequirementSave_(p,actor){
+ const id=p.ID||Utilities.getUuid();if(p.ID&&!/^[\w-]{1,80}$/.test(p.ID))throw Error('ID_TIDAK_VALID');
+ const name=hrText_(p.NAMA,80);if(!name)throw Error('NAMA_WAJIB');
+ if(typeof p.WAJIB!=='boolean'||typeof p.PERLU_TANGGAL!=='boolean'||typeof p.AKTIF!=='boolean')throw Error('DATA_TIDAK_VALID');
+ const rows=hrRows_('HR_PersyaratanDokumen');if(p.ID&&!rows.some(r=>r.ID===id))throw Error('PERSYARATAN_TIDAK_DITEMUKAN');
+ if(rows.some(r=>r.ID!==id&&String(r.NAMA).trim().toLowerCase()===name.toLowerCase()))throw Error('NAMA_SUDAH_ADA');
+ hrEnsureColumns_('HR_PersyaratanDokumen',HR_DOCUMENT_REQUIREMENT_HEADERS_,[]);
+ hrUpsert_('HR_PersyaratanDokumen',{ID:id,NAMA:name,WAJIB:p.WAJIB,PERLU_TANGGAL:p.PERLU_TANGGAL,AKTIF:p.AKTIF,REVISI:p.REVISI||0});
+ hrBook_().getSheetByName('HR_Audit').appendRow([new Date().toISOString(),actor,'SAVE_DOCUMENT_REQUIREMENT',id]);
+ return {ok:true,id};
+}
+function hrDocumentExpirySave_(p,actor){
+ if(typeof p.ID!=='string'||!/^[\w-]{1,80}$/.test(p.ID))throw Error('ID_TIDAK_VALID');
+ const old=hrRows_('HR_Dokumen').find(d=>d.ID===p.ID);if(!old)throw Error('DOKUMEN_TIDAK_DITEMUKAN');
+ if(typeof p.BERLAKU_SAMPAI!=='string'||typeof p.EXPECTED_BERLAKU_SAMPAI!=='string')throw Error('DATA_TIDAK_VALID');
+ const expiry=hrDate_(p.BERLAKU_SAMPAI),expected=hrDate_(p.EXPECTED_BERLAKU_SAMPAI),current=old.BERLAKU_SAMPAI||'';
+ if(current===expiry)return {ok:true,id:p.ID,duplicate:true};
+ if(current!==expected)throw Error('DATA_BERUBAH_MUAT_ULANG');
+ hrEnsureColumns_('HR_Dokumen',HR_DOCUMENT_BASE_HEADERS_,['BERLAKU_SAMPAI']);
+ hrUpsert_('HR_Dokumen',{ID:p.ID,BERLAKU_SAMPAI:expiry});
+ hrBook_().getSheetByName('HR_Audit').appendRow([new Date().toISOString(),actor,'UPDATE_DOCUMENT_EXPIRY',p.ID]);
+ return {ok:true,id:p.ID};
+}
 function hrPrivateFolder_(){
  const id=PropertiesService.getScriptProperties().getProperty('HR_DOCS_FOLDER_ID');if(!id)throw Error('PENYIMPANAN_HR_BELUM_DISIAPKAN');
  try{const folder=DriveApp.getFolderById(id);if(folder.isTrashed()||folder.getSharingAccess()!==DriveApp.Access.PRIVATE||folder.getEditors().length||folder.getViewers().length)throw Error('FOLDER_HR_HARUS_PRIVAT');return folder;}catch(e){if(e.message==='FOLDER_HR_HARUS_PRIVAT')throw e;throw Error('AKSES_DRIVE_BELUM_SIAP');}
@@ -29,15 +54,15 @@ function hrDocumentBytes_(encoded,mime){
 }
 function hrManagedUpload_(p,actor){
  if(!/^[a-f0-9-]{20,80}$/.test(p.requestId||''))throw Error('REQUEST_ID_TIDAK_VALID');if(!hrRows_('HR_Pegawai').some(e=>e.ID===p.PEGAWAI_ID))throw Error('PILIH_PEGAWAI');
- const name=hrText_(p.NAMA,160),kind=hrText_(p.JENIS,80);if(!name||!kind)throw Error('LENGKAPI_DOKUMEN');const original=hrText_(p.fileName,160);if(!original||/[\\/\u0000-\u001f]/.test(original))throw Error('NAMA_BERKAS_TIDAK_VALID');
- const bytes=hrDocumentBytes_(p.base64,p.mime),digest=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes)),fingerprint=JSON.stringify([actor,p.PEGAWAI_ID,name,kind,original,p.mime,digest]);
- const folder=hrPrivateFolder_();hrEnsureColumns_('HR_Unggahan',HR_UPLOAD_HEADERS_,[]);let record=hrRows_('HR_Unggahan').find(r=>r.REQUEST_ID===p.requestId);
+ const expiry=hrDate_(p.BERLAKU_SAMPAI),name=hrText_(p.NAMA,160),kind=hrText_(p.JENIS,80);if(!name||!kind)throw Error('LENGKAPI_DOKUMEN');const original=hrText_(p.fileName,160);if(!original||/[\\/\u0000-\u001f]/.test(original))throw Error('NAMA_BERKAS_TIDAK_VALID');
+ const bytes=hrDocumentBytes_(p.base64,p.mime),digest=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes)),fingerprint=JSON.stringify([actor,p.PEGAWAI_ID,name,kind,original,p.mime,digest,...(expiry?[expiry]:[])]);
+ const folder=hrPrivateFolder_();hrEnsureColumns_('HR_Dokumen',HR_DOCUMENT_BASE_HEADERS_,['BERLAKU_SAMPAI']);hrEnsureColumns_('HR_Unggahan',HR_UPLOAD_HEADERS_,[]);let record=hrRows_('HR_Unggahan').find(r=>r.REQUEST_ID===p.requestId);
  if(record&&record.FINGERPRINT!==fingerprint)throw Error('REQUEST_CONFLICT');if(record&&record.STATUS==='SIAP')return {ok:true,id:record.ID,duplicate:true};
  if(!record){record={ID:Utilities.getUuid(),REQUEST_ID:p.requestId,FINGERPRINT:fingerprint,PEGAWAI_ID:p.PEGAWAI_ID,NAMA:name,JENIS:kind,MIME_TYPE:p.mime,UKURAN_BYTES:bytes.length,NAMA_FILE:original,STATUS:'MENUNGGU',DIBUAT_PADA:new Date().toISOString(),AKTOR:actor};hrUpsert_('HR_Unggahan',record);}
  const storedName='HR-'+p.requestId+'-'+original;let file;
  try{if(record.DRIVE_FILE_ID)file=DriveApp.getFileById(record.DRIVE_FILE_ID);else{const matches=folder.getFilesByName(storedName);file=matches.hasNext()?matches.next():folder.createFile(Utilities.newBlob(bytes,p.mime,storedName));}if(file.isTrashed())throw Error('BERKAS_HR_TIDAK_TERSEDIA');const parents=file.getParents();let inFolder=false;while(parents.hasNext())if(parents.next().getId()===folder.getId())inFolder=true;if(!inFolder||file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getEditors().length||file.getViewers().length)throw Error('BERKAS_HR_HARUS_PRIVAT');}catch(e){if(/^(BERKAS_HR_)/.test(e.message))throw e;throw Error('UNGGAH_DRIVE_BELUM_BERHASIL');}
  record.DRIVE_FILE_ID=file.getId();hrUpsert_('HR_Unggahan',record);
- hrUpsert_('HR_Dokumen',{ID:record.ID,PEGAWAI_ID:record.PEGAWAI_ID,NAMA:name,JENIS:kind,DRIVE_FILE_ID:record.DRIVE_FILE_ID,DIBUAT_PADA:record.DIBUAT_PADA});record.STATUS='SIAP';hrUpsert_('HR_Unggahan',record);
+ hrUpsert_('HR_Dokumen',{ID:record.ID,PEGAWAI_ID:record.PEGAWAI_ID,NAMA:name,JENIS:kind,DRIVE_FILE_ID:record.DRIVE_FILE_ID,DIBUAT_PADA:record.DIBUAT_PADA,BERLAKU_SAMPAI:expiry});record.STATUS='SIAP';hrUpsert_('HR_Unggahan',record);
  hrBook_().getSheetByName('HR_Audit').appendRow([new Date().toISOString(),actor,'UPLOAD_DOCUMENT',record.ID]);return {ok:true,id:record.ID};
 }
 function hrDownloadDocument_(p){
