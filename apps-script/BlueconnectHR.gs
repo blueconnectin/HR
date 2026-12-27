@@ -5,10 +5,16 @@ function hrOwner_() {
   const owner=Session.getEffectiveUser().getEmail();
   if(!active || active!==owner) throw new Error('OWNER_REQUIRED');
 }
+// Apps Script isolates requests; reset the cached handle at the request boundary.
+let hrBookScope_=null;
+function hrWithBook_(fn){const previous=hrBookScope_;hrBookScope_={book:null};try{return fn();}finally{hrBookScope_=previous;}}
 function hrBook_() {
+  if(hrBookScope_&&hrBookScope_.book)return hrBookScope_.book;
   const id=PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
   if(!id) throw new Error('Atur Script Property SPREADSHEET_ID terlebih dahulu.');
-  return SpreadsheetApp.openById(id);
+  const book=SpreadsheetApp.openById(id);
+  if(hrBookScope_)hrBookScope_.book=book;
+  return book;
 }
 function testHRConnection() {
   hrOwner_();
@@ -34,7 +40,7 @@ function setupHR() {
       const sh=ss.getSheetByName(name);
       if(sh && sh.getLastRow()>0){
         const headers=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),schema[name].length)).getValues()[0];
-        if(JSON.stringify(headers)!==JSON.stringify(schema[name])) throw new Error('HEADER_TIDAK_SESUAI: '+name);
+        if(JSON.stringify(headers)!==JSON.stringify(schema[name])&&!(name==='HR_Audit'&&JSON.stringify(headers)===JSON.stringify(schema[name].concat('REQUEST_ID')))) throw new Error('HEADER_TIDAK_SESUAI: '+name);
       }
     });
     Object.keys(schema).forEach(name=>{
