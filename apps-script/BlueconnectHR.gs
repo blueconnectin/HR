@@ -21,6 +21,8 @@ function testHRConnection() {
   hrBook_().getSheets();
   console.log('Koneksi Spreadsheet HR berhasil. Tidak ada data yang diubah.');
 }
+const HR_EMPLOYEE_BASE_HEADERS_=['ID','NIP','NAMA','EMAIL','TELEPON','DIVISI_ID','JABATAN_ID','STATUS_ID','TANGGAL_MASUK','AKTIF','REVISI','DIBUAT_PADA','DIUBAH_PADA'];
+const HR_DOCUMENT_BASE_HEADERS_=['ID','PEGAWAI_ID','NAMA','JENIS','DRIVE_FILE_ID','DIBUAT_PADA'];
 function setupHR() {
   hrOwner_();
   const lock=LockService.getScriptLock();
@@ -28,11 +30,11 @@ function setupHR() {
   try {
     const ss=hrBook_();
     const schema={
-      HR_Pegawai:['ID','NIP','NAMA','EMAIL','TELEPON','DIVISI_ID','JABATAN_ID','STATUS_ID','TANGGAL_MASUK','AKTIF','REVISI','DIBUAT_PADA','DIUBAH_PADA'],
+      HR_Pegawai:HR_EMPLOYEE_BASE_HEADERS_,
       HR_Divisi:['ID','NAMA','AKTIF','REVISI'],
       HR_Jabatan:['ID','NAMA','AKTIF','REVISI'],
       HR_Status:['ID','NAMA','AKTIF','REVISI'],
-      HR_Dokumen:['ID','PEGAWAI_ID','NAMA','JENIS','DRIVE_FILE_ID','DIBUAT_PADA'],
+      HR_Dokumen:HR_DOCUMENT_BASE_HEADERS_,
       HR_Audit:['WAKTU','AKTOR','AKSI','TARGET']
     };
     // Validate all existing managed headers before creating anything.
@@ -40,7 +42,8 @@ function setupHR() {
       const sh=ss.getSheetByName(name);
       if(sh && sh.getLastRow()>0){
         const headers=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),schema[name].length)).getValues()[0];
-        if(JSON.stringify(headers)!==JSON.stringify(schema[name])&&!(name==='HR_Audit'&&JSON.stringify(headers)===JSON.stringify(schema[name].concat('REQUEST_ID')))) throw new Error('HEADER_TIDAK_SESUAI: '+name);
+        const extras={HR_Audit:['REQUEST_ID'],HR_Pegawai:['ATASAN_ID'],HR_Dokumen:['BERLAKU_SAMPAI']};
+        if(JSON.stringify(headers)!==JSON.stringify(schema[name])&&JSON.stringify(headers)!==JSON.stringify(schema[name].concat(extras[name]||[]))) throw new Error('HEADER_TIDAK_SESUAI: '+name);
       }
     });
     Object.keys(schema).forEach(name=>{
