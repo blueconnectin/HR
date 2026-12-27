@@ -32,5 +32,9 @@ test('authenticated Worker to Apps Script fixture: employee write and retry retu
  const snapshot=(await post('bootstrap')).body;assert.equal(snapshot.documentRequirements.length,1);const docRecord=snapshot.documents[0];
  assert.equal((await post('saveDocumentExpiry',{ID:docRecord.ID,EXPECTED_BERLAKU_SAMPAI:'',BERLAKU_SAMPAI:'2027-01-01'})).response.status,200);
  assert.equal((await post('bootstrap')).body.documents[0].BERLAKU_SAMPAI,'2027-01-01');
- cookie='';assert.equal((await post('bootstrap')).response.status,401);assert.equal((await post('saveDocumentRequirement',{NAMA:'Denied'})).response.status,401);
+ const shift=await post('attendanceShiftSave',{NAMA:'Shift Sintetis',MULAI:'08:00',SELESAI:'17:00',TOLERANSI_MENIT:'',AKTIF:true});assert.equal(shift.response.status,200);
+ const attendance={PEGAWAI_ID:manager.id,TANGGAL:'2026-12-04',SHIFT_ID:shift.body.id,SHIFT_REVISI:1,REVISI:0,MASUK:'2026-12-04T08:10',PULANG:'2026-12-04T17:00',requestId:crypto.randomUUID()};
+ assert.equal((await post('attendanceSave',attendance)).response.status,200);assert.equal((await post('attendanceSave',attendance)).body.duplicate,true);
+ const att=await post('attendanceRead',{from:'2026-12-01',to:'2026-12-31'});assert.equal(att.response.status,200);assert.equal(att.body.records.length,1);assert.equal(att.body.records[0].MENIT_HADIR,530);assert.equal(att.body.records[0].MENIT_TERLAMBAT,null);
+ cookie='';assert.equal((await post('attendanceRead',{from:'2026-12-01',to:'2026-12-31'})).response.status,401);assert.equal((await post('bootstrap')).response.status,401);assert.equal((await post('saveDocumentRequirement',{NAMA:'Denied'})).response.status,401);
 });
