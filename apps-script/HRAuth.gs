@@ -20,15 +20,82 @@ function hrAuthBoundEmployee_(row,rows){
  const id=row[12];if(typeof id!=='string'||!/^[-\w]{1,80}$/.test(id)||rows.filter(r=>hrAuthPortalRole_(r[3])&&r[12]===id).length!==1)throw Error('AUTH_REQUIRED');
  const e=hrRows_('HR_Pegawai').find(r=>r.ID===id&&r.AKTIF!==false);if(!e)throw Error('AUTH_REQUIRED');return e;
 }
+// BCI SSO links are explicit, one-to-one and separate from the financial ledger
+// and native accounts. No identity or role is inferred from email similarity.
+const HR_PORTAL_HEADERS_=['LINK_ID','PORTAL_UID','HR_USER_ID','ACTIVE','CREATED_AT'];
+function hrPortalIdentity_(token){
+ if(typeof token!=='string'||token.length>16000||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))throw Error('PORTAL_ACCESS_DENIED');
+ let response;try{response=UrlFetchApp.fetch('https://mobile.blueconnect.id/api/hr/identity',{method:'get',headers:{Authorization:'Bearer '+token},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});}catch{throw Error('PORTAL_UNAVAILABLE');}
+ if(response.getResponseCode()===503)throw Error('PORTAL_UNAVAILABLE');
+ if(response.getResponseCode()!==200)throw Error('PORTAL_ACCESS_DENIED');
+ let d;try{d=JSON.parse(response.getContentText());}catch{throw Error('PORTAL_ACCESS_DENIED');}
+ if(!d||d.audience!=='blueconnect-hr'||typeof d.uid!=='string'||!/^[-\w]{1,128}$/.test(d.uid)||/^[-=+@]/.test(d.uid)||typeof d.portalAdmin!=='boolean'||!Number.isInteger(d.expiresAt)||d.expiresAt<=Math.floor(Date.now()/1000))throw Error('PORTAL_ACCESS_DENIED');
+ return d;
+}
+function hrPortalLinks_(create=false){
+ const ss=hrBook_();let sheet=ss.getSheetByName('Portal_HR_Links');
+ if(!sheet){if(!create)return {sheet:null,rows:[]};sheet=ss.insertSheet('Portal_HR_Links');sheet.appendRow(HR_PORTAL_HEADERS_);sheet.setFrozenRows(1);}
+ const values=sheet.getDataRange().getValues(),headers=values[0]||[];
+ if(JSON.stringify(headers)!==JSON.stringify(HR_PORTAL_HEADERS_))throw Error('HR_SCHEMA_CONFLICT');
+ return {sheet,rows:values.slice(1)};
+}
+function hrPortalRole_(u,identity){
+ if(!u||!hrAuthPublic_(u).active||!['ADMIN','HR','EMPLOYEE','MANAGER','FINANCE'].includes(u[3])||(u[3]==='ADMIN'&&!identity.portalAdmin))throw Error('PORTAL_ACCESS_DENIED');
+}
+function hrAuthPasswordUser_(sh,rows,x,now){
+ const email=hrAuthEmail_(x.email),u=rows.find(r=>r[1]===email),cache=CacheService.getScriptCache(),key='hr-login-'+hrAuthDigest_(email),attempts=Number(cache.get(key)||0);
+ if(attempts>=10||u&&Number(u[9])>now)throw Error('TOO_MANY_ATTEMPTS');
+ const proof=hrAuthProof_(x.proof),valid=u&&hrAuthPublic_(u).active&&hrAuthEqual_(u[6],hrAuthDigest_('password:'+proof));
+ if(!valid){cache.put(key,String(attempts+1),900);if(u){u[8]=Number(u[8]||0)+1;if(u[8]>=10){u[9]=now+900000;u[8]=0;}sh.users.getRange(rows.indexOf(u)+2,9,1,2).setValues([[u[8],u[9]]]);}throw Error('INVALID_CREDENTIALS');}
+ if(hrAuthPortalRole_(u[3]))hrAuthBoundEmployee_(u,rows);
+ sh.users.getRange(rows.indexOf(u)+2,9,1,2).setValues([[0,0]]);cache.remove(key);return u;
+}
+function hrAuthIssue_(sh,u,now,linkId=''){
+ const token=hrAuthRandom_(),row=[hrAuthDigest_('session:'+token),u[0],u[7],now+28800000,new Date()];
+ if(linkId){
+  const headers=sh.sessions.getDataRange().getValues()[0]||[];
+  if(headers[5]&&headers[5]!=='PORTAL_LINK_ID')throw Error('HR_SCHEMA_CONFLICT');
+  if(!headers[5])sh.sessions.getRange(1,6,1,1).setValues([['PORTAL_LINK_ID']]);
+  row.push(linkId);
+ }
+ sh.sessions.appendRow(row);
+ const all=sh.sessions.getDataRange().getValues();for(let i=all.length-1;i>=1;i--)if(Number(all[i][3])<=now)sh.sessions.deleteRow(i+1);
+ hrAuthAudit_(u[0],linkId?'LOGIN_HR_BCI':'LOGIN_HR',u[0]);
+ return {user:hrAuthPublic_(u),sessionToken:token};
+}
+function hrPortalExchange_(sh,rows,x,identity,now,link){
+ if(identity.expiresAt<=Math.floor(now/1000))throw Error('PORTAL_ACCESS_DENIED');
+ let active=hrPortalLinks_().rows.filter(r=>r[3]===true);
+ let uidMatches=active.filter(r=>r[1]===identity.uid),u,binding;
+ if(uidMatches.length>1)throw Error('PORTAL_LINK_CONFLICT');
+ if(link){
+  if(x.confirmed!==true)throw Error('PORTAL_CONFIRM_REQUIRED');
+  u=hrAuthPasswordUser_(sh,rows,x,now);hrPortalRole_(u,identity);
+  if(rows.filter(r=>r[0]===u[0]).length!==1||rows.filter(r=>r[1]===u[1]).length!==1)throw Error('PORTAL_LINK_CONFLICT');
+  const nativeMatches=active.filter(r=>r[2]===u[0]);
+  if(nativeMatches.length>1||uidMatches.length&&uidMatches[0][2]!==u[0]||nativeMatches.length&&nativeMatches[0][1]!==identity.uid)throw Error('PORTAL_LINK_CONFLICT');
+  binding=uidMatches[0];
+  if(!binding){binding=['LINK-'+Utilities.getUuid(),identity.uid,u[0],true,new Date()];hrPortalLinks_(true).sheet.appendRow(binding);hrAuthAudit_(u[0],'LINK_HR_BCI',u[0]);}
+ }else{
+  binding=uidMatches[0];if(!binding)throw Error('PORTAL_LINK_REQUIRED');
+  const sameNative=active.filter(r=>r[2]===binding[2]);if(sameNative.length!==1)throw Error('PORTAL_LINK_CONFLICT');
+  const matches=rows.filter(r=>r[0]===binding[2]);if(matches.length!==1)throw Error('PORTAL_ACCESS_DENIED');u=matches[0];hrPortalRole_(u,identity);
+ }
+ if(hrAuthPortalRole_(u[3]))hrAuthBoundEmployee_(u,rows);
+ return hrAuthIssue_(sh,u,now,binding[0]);
+}
 function hrAuthSession_(token){
  if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))throw Error('AUTH_REQUIRED');
  const sh=hrAuthSheets_(),hash=hrAuthDigest_('session:'+token),now=Date.now();
  const s=sh.sessions.getDataRange().getValues().slice(1).find(r=>hrAuthEqual_(r[0],hash)&&Number(r[3])>now);if(!s)throw Error('AUTH_REQUIRED');
  const rows=sh.users.getDataRange().getValues().slice(1),u=rows.find(r=>r[0]===s[1]);if(!u||!hrAuthPublic_(u).active||Number(u[7])!==Number(s[2]))throw Error('AUTH_REQUIRED');
+ if(s[5]){const matches=hrPortalLinks_().rows.filter(r=>r[0]===s[5]&&r[2]===u[0]&&r[3]===true);if(matches.length!==1)throw Error('AUTH_REQUIRED');}
  if(hrAuthPortalRole_(u[3]))hrAuthBoundEmployee_(u,rows);return {...hrAuthPublic_(u),uid:u[0],admin:u[3]==='ADMIN'};
 }
 function hrAuthAudit_(who,action,target){const audit=hrBook_().getSheetByName('HR_Audit');if(audit)audit.appendRow([new Date(),who,action,target]);}
 function hrAuthDispatch_(p){
+ const portalAction=['authPortalLogin','authPortalLink'].includes(p.action);
+ const identity=portalAction?hrPortalIdentity_(p.record?.portalToken):null;
  const lock=LockService.getScriptLock();lock.waitLock(20000);
  try{
   const sh=hrAuthSheets_(),rows=sh.users.getDataRange().getValues().slice(1),x=p.record||{},action=p.action,now=Date.now();hrAuthSecret_();
@@ -47,16 +114,13 @@ function hrAuthDispatch_(p){
    sh.users.appendRow([id,email,"'"+name,'ADMIN',true,salt,hrAuthDigest_('password:'+hrAuthProof_(x.proof)),1,0,0,new Date(),new Date()]);
    props.deleteProperty('HR_SETUP_HASH');props.deleteProperty('HR_SETUP_EXPIRES');hrAuthAudit_(id,'SETUP_HR_ADMIN',id);return {configured:true};
   }
-  if(action==='authLogin'){
-   const email=hrAuthEmail_(x.email),u=rows.find(r=>r[1]===email),cache=CacheService.getScriptCache(),key='hr-login-'+hrAuthDigest_(email),attempts=Number(cache.get(key)||0);
-   if(attempts>=10||u&&Number(u[9])>now)throw Error('TOO_MANY_ATTEMPTS');
-   const proof=hrAuthProof_(x.proof),valid=u&&hrAuthPublic_(u).active&&hrAuthEqual_(u[6],hrAuthDigest_('password:'+proof));
-   if(!valid){cache.put(key,String(attempts+1),900);if(u){u[8]=Number(u[8]||0)+1;if(u[8]>=10){u[9]=now+900000;u[8]=0;}sh.users.getRange(rows.indexOf(u)+2,9,1,2).setValues([[u[8],u[9]]]);}throw Error('INVALID_CREDENTIALS');}
-   if(hrAuthPortalRole_(u[3]))hrAuthBoundEmployee_(u,rows);
-   sh.users.getRange(rows.indexOf(u)+2,9,1,2).setValues([[0,0]]);cache.remove(key);
-   const token=hrAuthRandom_();sh.sessions.appendRow([hrAuthDigest_('session:'+token),u[0],u[7],now+28800000,new Date()]);
-   const all=sh.sessions.getDataRange().getValues();for(let i=all.length-1;i>=1;i--)if(Number(all[i][3])<=now)sh.sessions.deleteRow(i+1);
-   hrAuthAudit_(u[0],'LOGIN_HR',u[0]);return {user:hrAuthPublic_(u),sessionToken:token};
+  if(action==='authLogin')return hrAuthIssue_(sh,hrAuthPasswordUser_(sh,rows,x,now),now);
+  if(portalAction)return hrPortalExchange_(sh,rows,x,identity,now,action==='authPortalLink');
+  if(action==='authPortalLogout'){
+   if(typeof p.sessionToken!=='string'||!/^[a-f0-9]{64}$/.test(p.sessionToken))return {signedOut:false};
+   const values=sh.sessions.getDataRange().getValues(),hash=hrAuthDigest_('session:'+p.sessionToken);let closed=false;
+   for(let i=values.length-1;i>=1;i--)if(values[i][5]&&hrAuthEqual_(values[i][0],hash)){sh.sessions.deleteRow(i+1);closed=true;}
+   return {signedOut:closed};
   }
   const who=hrAuthSession_(p.sessionToken);
   if(action==='authMe')return {user:who};
@@ -64,7 +128,14 @@ function hrAuthDispatch_(p){
    const values=sh.sessions.getDataRange().getValues(),hash=hrAuthDigest_('session:'+p.sessionToken);for(let i=values.length-1;i>=1;i--)if(hrAuthEqual_(values[i][0],hash))sh.sessions.deleteRow(i+1);return {signedOut:true};
   }
   if(who.role!=='ADMIN')throw Error('ADMIN_REQUIRED');
-  if(action==='authUsers')return {users:rows.map(hrAuthPublic_)};
+  if(action==='authUsers'){const links=hrPortalLinks_().rows;return {users:rows.map(r=>({...hrAuthPublic_(r),portalLinked:links.some(l=>l[2]===r[0]&&l[3]===true)}))};}
+  if(action==='authPortalRevoke'){
+   if(x.confirmed!==true)throw Error('PORTAL_CONFIRM_REQUIRED');
+   if(!rows.some(r=>r[0]===x.id))throw Error('ACCOUNT_NOT_FOUND');
+   const links=hrPortalLinks_();let changed=false;
+   for(let i=0;i<links.rows.length;i++)if(links.rows[i][2]===x.id&&links.rows[i][3]===true){links.sheet.getRange(i+2,4,1,1).setValues([[false]]);changed=true;}
+   if(changed)hrAuthAudit_(who.uid,'UNLINK_HR_BCI',x.id);return {updated:changed};
+  }
   if(action==='authCreateUser'){
    const email=hrAuthEmail_(x.email),name=String(x.name||'').trim(),salt=String(x.salt||'');if(!name||name.length>100||!['ADMIN','HR','EMPLOYEE','MANAGER','FINANCE'].includes(x.role)||!/^[a-f0-9]{64}$/.test(salt))throw Error('INVALID_ACCOUNT');
    if(rows.some(r=>r[1]===email))throw Error('EMAIL_EXISTS');const id='HRU-'+Utilities.getUuid();
