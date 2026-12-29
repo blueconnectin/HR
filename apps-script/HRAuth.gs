@@ -174,3 +174,20 @@ function prepareHRAdminSetup(){
  }finally{lock.releaseLock();}
 }
 
+
+/** Owner-only, read-only diagnostic for the deployed central identity callback.
+ * Sends only a synthetic invalid token; no account or employee data. */
+function testHRPortalConnection(){
+ hrOwner_();
+ try{
+  const response=UrlFetchApp.fetch('https://mobile.blueconnect.id/api/hr/identity',{method:'get',headers:{Authorization:'Bearer a.b.c'},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});
+  const status=response.getResponseCode();
+  console.log('HR portal callback HTTP '+status+'; expected anonymous denial 401/403.');
+  if(![401,403].includes(status))throw Error('HR_PORTAL_CALLBACK_UNEXPECTED');
+ }catch(err){
+  const detail=String(err.message||err);
+  if(/permission|authorization|scope|izin|otorisasi/i.test(detail))throw Error('HR_PORTAL_EXTERNAL_REQUEST_PERMISSION_REQUIRED');
+  if(detail==='HR_PORTAL_CALLBACK_UNEXPECTED')throw err;
+  throw Error('HR_PORTAL_CALLBACK_NETWORK_ERROR');
+ }
+}
