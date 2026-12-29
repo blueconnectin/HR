@@ -15,7 +15,7 @@ test('manager assignments use stable employee IDs, record changes, and never inv
  assert.equal(e(b).ATASAN_ID,a);let h=history(b);assert.equal(h.length,2);assert.equal(h[0].ATASAN_DARI_ID,'');assert.equal(h[0].ATASAN_KE_ID,a);assert.equal(h[0].ATASAN_KE_NAMA,'Pimpinan');assert.equal(h[0].ATASAN_DICATAT,true);
  edit(a,{NAMA:'Pimpinan Baru'});assert.equal(history(b)[0].ATASAN_KE_NAMA,'Pimpinan');
  edit(b,{ATASAN_ID:''});assert.equal(e(b).ATASAN_ID,'');assert.equal(history(b)[0].ATASAN_DARI_NAMA,'Pimpinan Baru');
- assert.equal(f.sheets.HR_Pegawai.rows[0].at(-1),'ATASAN_ID');
+ assert.deepEqual(f.sheets.HR_Pegawai.rows[0].slice(-2),['ATASAN_ID','DIARSIPKAN_PADA']);
  f.c.setupHR();assert.equal(e(b).ATASAN_ID,'');
 });
 test('circular, self, nonexistent and inactive managers are rejected; old inactive manager is preserved on unrelated edits',()=>{
@@ -26,7 +26,7 @@ test('circular, self, nonexistent and inactive managers are rejected; old inacti
 });
 test('legacy employee/header and history rows remain unchanged on manager-column migration',()=>{
  const {f,create,e,edit,history}=setup(),a=create('A','A'),b=create('B','B');
- f.sheets.HR_Pegawai.rows.forEach(r=>r.splice(-1));f.sheets.HR_RiwayatKepegawaian.rows.forEach(r=>r.splice(-5));
+ f.sheets.HR_Pegawai.rows.forEach(r=>r.splice(-2));f.sheets.HR_RiwayatKepegawaian.rows.forEach(r=>r.splice(-10));
  const old=f.sheets.HR_RiwayatKepegawaian.rows.slice(1).map(r=>r.slice());
  assert.equal(history(b).length,1);assert.equal(history(b)[0].ATASAN_DICATAT,undefined);
  edit(b,{ATASAN_ID:a});assert.equal(e(b).ATASAN_ID,a);assert.equal(history(b)[0].ATASAN_DICATAT,true);

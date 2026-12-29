@@ -30,12 +30,13 @@ function hrDashDocs_(employees,today,until){
 }
 function hrDashboardRead_(p,who){
  const {period,from,to}=hrDashMonth_(p.period),today=hrPortalNow_().slice(0,10),until=new Date(Date.parse(today+'T00:00:00Z')+30*86400000).toISOString().slice(0,10);
- const employees=hrRows_('HR_Pegawai'),active=employees.filter(e=>e.AKTIF!==false),divisions=hrRows_('HR_Divisi'),statuses=hrRows_('HR_Status');
+ const employees=hrRows_('HR_Pegawai').filter(e=>!e.DIARSIPKAN_PADA),active=employees.filter(e=>e.AKTIF!==false),divisions=hrRows_('HR_Divisi'),statuses=hrRows_('HR_Status');
+ const kinds=hrKindRows_(),profiles=new Map(hrRows_('HR_Profil').map(r=>[r.PEGAWAI_ID,r.JENIS_KONTRAK]));
  const named=(rows,id)=>rows.find(r=>r.ID===id)?.NAMA||'Belum tercatat';
  const attendance=hrAttendanceLatest_(hrAttendanceTable_('HR_Absensi',HR_ATTENDANCE_HEADERS_)).filter(r=>r.TANGGAL>=from&&r.TANGGAL<=to).map(hrAttendancePublic_);
  const leave=hrLeaveLatest_(hrLeaveRequests_()).filter(r=>r.MULAI_PADA<=to&&r.SAMPAI_PADA>=from);
  const kpi=hrKpiLatestEvals_().map(r=>({STATUS:r.STATUS,snapshot:JSON.parse(r.SNAPSHOT_JSON)})).filter(r=>r.snapshot.to>=from&&r.snapshot.to<=to),kpiFinal=kpi.filter(r=>['FINALIZED','RELEASED'].includes(r.STATUS)),kpiScores=kpiFinal.map(r=>r.snapshot.total).filter(v=>typeof v==='number'&&Number.isFinite(v));
- const result={period,today,until,headcount:{total:employees.length,active:active.length,inactive:employees.length-active.length,withoutManager:active.filter(e=>!e.ATASAN_ID).length,divisions:hrDashCounts_(active.map(e=>({label:named(divisions,e.DIVISI_ID)})),'label'),statuses:hrDashCounts_(active.map(e=>({label:named(statuses,e.STATUS_ID)})),'label')},
+ const result={period,today,until,headcount:{total:employees.length,active:active.length,inactive:employees.length-active.length,withoutManager:active.filter(e=>!e.ATASAN_ID).length,divisions:hrDashCounts_(active.map(e=>({label:named(divisions,e.DIVISI_ID)})),'label'),statuses:hrDashCounts_(active.map(e=>({label:named(statuses,e.STATUS_ID)})),'label'),relationshipKinds:hrDashCounts_(active.map(e=>({label:hrKindLabel_(profiles.get(e.ID),kinds)})),'label')},
  contracts:hrDashContracts_(active,today,until),documents:hrDashDocs_(active,today,until),
  attendance:{scheduled:attendance.length,complete:attendance.filter(r=>r.MASUK&&r.PULANG).length,partial:attendance.filter(r=>!!r.MASUK!==!!r.PULANG).length,notRecorded:attendance.filter(r=>!r.MASUK&&!r.PULANG).length,lateMeasured:attendance.filter(r=>r.MENIT_TERLAMBAT!==null).length,lateRecorded:attendance.filter(r=>r.MENIT_TERLAMBAT>0).length},
  leave:{overlaps:leave.length,states:hrDashCounts_(leave,'STATUS')},kpi:{evaluations:kpi.length,states:hrDashCounts_(kpi,'STATUS'),finalCount:kpiFinal.length,meanScore:kpiScores.length?Math.round(kpiScores.reduce((a,b)=>a+b,0)/kpiScores.length*100)/100:null}};

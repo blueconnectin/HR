@@ -43,7 +43,7 @@ function setupHR() {
       if(sh && sh.getLastRow()>0){
         const headers=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),schema[name].length)).getValues()[0];
         const extras={HR_Audit:['REQUEST_ID'],HR_Pegawai:['ATASAN_ID'],HR_Dokumen:['BERLAKU_SAMPAI']};
-        if(JSON.stringify(headers)!==JSON.stringify(schema[name])&&JSON.stringify(headers)!==JSON.stringify(schema[name].concat(extras[name]||[]))) throw new Error('HEADER_TIDAK_SESUAI: '+name);
+        if(JSON.stringify(headers)!==JSON.stringify(schema[name])&&JSON.stringify(headers)!==JSON.stringify(schema[name].concat(extras[name]||[]))&&!(name==='HR_Pegawai'&&JSON.stringify(headers)===JSON.stringify(schema[name].concat(['ATASAN_ID','DIARSIPKAN_PADA'])))) throw new Error('HEADER_TIDAK_SESUAI: '+name);
       }
     });
     Object.keys(schema).forEach(name=>{

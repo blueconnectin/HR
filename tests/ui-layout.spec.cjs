@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../web');
-const demo={employees:[{ID:'emp1',NIP:'UJI-001',NAMA:'Andi Contoh',EMAIL:'andi@example.invalid',DIVISI_ID:'d1',JABATAN_ID:'j1',STATUS_ID:'s1',AKTIF:true,REVISI:1,PROFIL:{}},{ID:'emp2',NIP:'UJI-002',NAMA:'Nama Pegawai Contoh dengan Teks Panjang',DIVISI_ID:'d1',JABATAN_ID:'j1',STATUS_ID:'s1',AKTIF:true,ATASAN_ID:'emp1',REVISI:1,PROFIL:{}}],divisions:[{ID:'d1',NAMA:'Operasional',AKTIF:true}],positions:[{ID:'j1',NAMA:'Teknisi',AKTIF:true}],statuses:[{ID:'s1',NAMA:'Kontrak',AKTIF:true}],contracts:[],documents:[],documentRequirements:[],storageReady:false};
+const demo={employees:[{ID:'emp1',NIP:'UJI-001',NAMA:'Andi Contoh',EMAIL:'andi@example.invalid',DIVISI_ID:'d1',JABATAN_ID:'j1',STATUS_ID:'s1',AKTIF:true,REVISI:1,PROFIL:{}},{ID:'emp2',NIP:'UJI-002',NAMA:'Nama Pegawai Contoh dengan Teks Panjang',DIVISI_ID:'d1',JABATAN_ID:'j1',STATUS_ID:'s1',AKTIF:true,ATASAN_ID:'emp1',REVISI:1,PROFIL:{}}],divisions:[{ID:'d1',NAMA:'Operasional',AKTIF:true}],positions:[{ID:'j1',NAMA:'Teknisi',AKTIF:true}],statuses:[{ID:'s1',NAMA:'Kontrak',AKTIF:true}],contracts:[],documents:[],documentRequirements:[],storageReady:false,relationshipKinds:[{ID:'PKWT',NAMA:'PKWT / Kontrak',AKTIF:true,REVISI:0},{ID:'MITRA',NAMA:'Mitra',AKTIF:true,REVISI:1}]};
 const month='2026-12',day='2026-12-27';
 const response=(action,body,role)=>{switch(action){
 case'appStart':return {user:{name:'Akun Uji',email:'uji@example.invalid',role},...(['ADMIN','HR'].includes(role)?{bootstrap:demo}:{})};
@@ -70,6 +70,15 @@ test('NIP is server-generated and read-only in the employee form',async({page})=
  await page.setViewportSize({width:430,height:900});const {errors,calls,unexpected}=await mount(page,'ADMIN');
  await go(page,'employees');await page.locator('#add').click();
  await expect(page.locator('#editor')).toBeVisible();
- const nip=page.locator('#editor input[name="NIP"]');await expect(nip).toHaveAttribute('readonly','');await expect(nip).toHaveValue('');await expect(nip).toHaveAttribute('placeholder','Dibuat otomatis saat disimpan');
+ const nip=page.locator('#editor input[name="NIP"]');await expect(nip).toHaveAttribute('readonly','');await expect(nip).toHaveValue('');await expect(page.locator('#editor input[name="STATUS_ID"], #editor select[name="STATUS_ID"]')).toHaveCount(0);await expect(page.locator('#editor select[name="profile.JENIS_KONTRAK"] option[value="MITRA"]')).toHaveText('Mitra');await expect(nip).toHaveAttribute('placeholder','Dibuat otomatis saat disimpan');
  await expect(page.locator('#editor input[name="TANGGAL_MASUK"]')).toHaveAttribute('required','');await noOverflow(page);expect(errors).toEqual([]);expect(unexpected).toEqual([]);expect(calls).not.toContain('saveEmployee');
+});
+
+test('employee actions and master types are visible, archive view can be opened',async({page})=>{
+ await page.setViewportSize({width:430,height:900});const {errors,unexpected}=await mount(page,'ADMIN');await go(page,'employees');
+ await expect(page.locator('#employees [data-edit-employee]:visible')).toHaveCount(2);await expect(page.locator('#employees [data-archive-employee]:visible')).toHaveCount(2);
+ await page.locator('#employees [data-edit-employee]:visible').first().click();await expect(page.locator('#editor')).toBeVisible();await page.locator('#close').click();
+ await page.locator('#toggle-archive').click();await expect(page.locator('#employees')).toContainText('Arsip pegawai');await expect(page.locator('#employees')).toContainText('Tidak ada pegawai di arsip');
+ await page.locator('#toggle-archive').click();await expect(page.locator('#employees [data-archive-employee]:visible')).toHaveCount(2);
+ await go(page,'masters');await expect(page.locator('#masters')).toContainText('Jenis Hubungan Kerja');await expect(page.locator('#masters')).toContainText('Mitra');await expect(page.locator('#masters [data-master="relationshipKinds"]')).toHaveCount(3);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
