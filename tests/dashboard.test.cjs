@@ -38,21 +38,21 @@ test('dashboard distinguishes current headcount, recorded attendance, overlappin
 });
 test('manual CSV preview validates exact NIP, required references, counts, delimiters, no storage or payment automation',()=>{
  const {f,admin,hr,employee,fin,post,preview}=sample();
- const c='nip,installations,customers,reference\r\n001,5,2,"Ref, Uji"\r\n002,1,0,REF-UJI';
- const r=preview('OPERATIONS',c);assert(r.ok);assert.equal(r.result.comparison.counts.matched,1);assert.equal(r.result.comparison.counts.different,1);assert.equal(r.result.batch.rows[0].nip,'001');assert.equal(r.result.batch.rows[0].reference,'Ref, Uji');assert.equal(f.sheets.HR_PertukaranData,undefined);
- assert(preview('OPERATIONS','nip;installations;customers;reference\n001;5;2;Ref uji').ok);
- for(const bad of ['nip,installations,customers,reference\n1,5,2,Uji','nip,installations,customers,reference\n001,5,2,Uji\n001,5,2,Uji','nip,installations,customers,reference\n001,0.1,2,Uji','nip,installations,customers,reference\n001,-1,2,Uji','nip,installations,customers,reference\n001,5,2,','wrong,columns\n001,2','nip,installations,customers,reference\n001,5,2,"unfinished'])assert.equal(preview('OPERATIONS',bad).ok,false);
+ const c='nip,installations,customers,reference\r\nBCI-2026-0001,5,2,"Ref, Uji"\r\nBCI-2026-0002,1,0,REF-UJI';
+ const r=preview('OPERATIONS',c);assert(r.ok);assert.equal(r.result.comparison.counts.matched,1);assert.equal(r.result.comparison.counts.different,1);assert.equal(r.result.batch.rows[0].nip,'BCI-2026-0001');assert.equal(r.result.batch.rows[0].reference,'Ref, Uji');assert.equal(f.sheets.HR_PertukaranData,undefined);
+ assert(preview('OPERATIONS','nip;installations;customers;reference\nBCI-2026-0001;5;2;Ref uji').ok);
+ for(const bad of ['nip,installations,customers,reference\n1,5,2,Uji','nip,installations,customers,reference\nBCI-2026-0001,5,2,Uji\nBCI-2026-0001,5,2,Uji','nip,installations,customers,reference\nBCI-2026-0001,0.1,2,Uji','nip,installations,customers,reference\nBCI-2026-0001,-1,2,Uji','nip,installations,customers,reference\nBCI-2026-0001,5,2,','wrong,columns\nBCI-2026-0001,2','nip,installations,customers,reference\nBCI-2026-0001,5,2,"unfinished'])assert.equal(preview('OPERATIONS',bad).ok,false);
  for(const token of [hr,employee,fin,''])for(const action of ['exchangeRead','exchangePreview','exchangeSave','exchangeExport'])assert.equal(post(token,action,{period:'2026-12',role:'ADMIN',source:'OPERATIONS',csv:c}).ok,false);
 });
 test('atomic batch revisions, preview required, comparison re-evaluates without altering payroll; final-only export',()=>{
  const {f,admin,post,preview,save,first,second,finalize,transition}=sample();
- const csv='nip,net,reference\n001,560000,Finance Uji\n002,1000000,Ref Uji';
+ const csv='nip,net,reference\nBCI-2026-0001,560000,Finance Uji\nBCI-2026-0002,1000000,Ref Uji';
  let p=preview('FINANCE',csv).result;assert.equal(p.comparison.counts.noPayroll,2);
  finalize(first);assert.equal(save(p,csv).error,'PREVIEW_IMPOR_BERUBAH');p=preview('FINANCE',csv).result;assert.equal(p.comparison.counts.matched,1);assert.equal(p.comparison.counts.noPayroll,1);
  const requestId=crypto.randomUUID();assert.equal(save(p,csv,{previewToken:'wrong'}).error,'PREVIEW_IMPOR_BERUBAH');
  const saved=save(p,csv,{requestId});assert(saved.ok);assert(save(p,csv,{requestId}).result.duplicate);assert.equal(save(p,csv,{requestId,reason:'Ubah'}).error,'REQUEST_CONFLICT');
  assert.equal(f.sheets.HR_PertukaranData.getLastRow(),2);const current=post(admin,'exchangeRead',{period:'2026-12'}).result;assert.equal(current.batches[0].revision,1);assert.equal(current.batches[0].counts.matched,1);
- const different='nip,net,reference\n001,550000,Revisi uji';p=preview('FINANCE',different).result;assert.equal(p.revision,1);assert(save(p,different).ok);assert.equal(post(admin,'exchangeRead',{period:'2026-12'}).result.history.length,2);
+ const different='nip,net,reference\nBCI-2026-0001,550000,Revisi uji';p=preview('FINANCE',different).result;assert.equal(p.revision,1);assert(save(p,different).ok);assert.equal(post(admin,'exchangeRead',{period:'2026-12'}).result.history.length,2);
  const row=post(admin,'payrunRead',{period:'2026-12'}).result.records.find(x=>x.ID===first);assert.equal(row.STATUS,'FINALIZED');assert.equal(row.snapshot.net,560000);
  assert.equal(post(admin,'payrunRead',{period:'2026-12'}).result.records.find(x=>x.ID===second).STATUS,'DRAFT');
  const exported=post(admin,'exchangeExport',{period:'2026-12'}).result;assert.equal(exported.count,1);assert(exported.csv.includes('560000'));assert(!exported.csv.includes('Pegawai Lain'));assert(!exported.csv.includes('Sumber uji'));assert.equal(f.c.hrExchangeCSVCell_(' =1+1'),"\"' =1+1\"");
