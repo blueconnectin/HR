@@ -16,7 +16,7 @@ function sample(){
  const leave=(session,patch={})=>post(session,'portalLeaveRequest',{PEGAWAI_ID:other,JENIS_ID:type,JENIS_REVISI:1,MULAI_PADA:'2026-12-05',SAMPAI_PADA:'2026-12-06',HARI:1,CATATAN:'Catatan pribadi UJI-PRIVAT',requestId:crypto.randomUUID(),...patch});
  const shift=f.request('attendanceShiftSave',{NAMA:'Shift Uji',MULAI:'08:00',SELESAI:'17:00',AKTIF:true}).id;
  const schedule=(person,date='2026-12-05',patch={})=>f.request('attendanceSave',{PEGAWAI_ID:person,TANGGAL:date,SHIFT_ID:shift,SHIFT_REVISI:1,REVISI:0,requestId:crypto.randomUUID(),...patch});
- return{f,manager,otherManager,staff,other,admin,staffToken,managerToken,otherToken,otherManagerToken,hrToken,create,auth,post,leave,type,schedule,shift};
+ return{f,proof,manager,otherManager,staff,other,admin,staffToken,managerToken,otherToken,otherManagerToken,hrToken,create,auth,post,leave,type,schedule,shift};
 }
 test('portal identity is Admin-assigned, unique and active; existing auth schema stays compatible',()=>{
  const {f,admin,staff,staffToken,hrToken,create,post}=sample();
@@ -64,4 +64,14 @@ test('changing a limited role revokes sessions; disabling account or employee de
  assert(post(admin.sessionToken,'authPortalRole',{record:{id:managerAccount.id,role:'EMPLOYEE'}}).ok);assert.equal(post(managerToken,'portalRead').error,'AUTH_REQUIRED');const demoted=auth('manager@example.test');assert.equal(post(demoted,'authMe').result.user.role,'EMPLOYEE');
  assert(post(admin.sessionToken,'authSetActive',{record:{id:staffAccount.id,active:false}}).ok);assert.equal(post(staffToken,'portalRead').error,'AUTH_REQUIRED');assert(post(admin.sessionToken,'authSetActive',{record:{id:staffAccount.id,active:true}}).ok);
  const reauth=auth('staff@example.test');const e=f.request('bootstrap').employees.find(e=>e.ID===staff);f.request('saveEmployee',{...e,AKTIF:false,requestId:crypto.randomUUID()});assert.equal(post(reauth,'portalRead').error,'AUTH_REQUIRED');assert.throws(()=>auth('staff@example.test'),/AUTH_REQUIRED/);
+});
+
+test('linked employee remains bound to native employee and cannot read HR or other profiles',()=>{
+ const {f,proof,staff,other,post}=sample();
+ f.c.UrlFetchApp={fetch:()=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify({audience:'blueconnect-hr',uid:'syntheticEmployee',portalAdmin:false,expiresAt:Math.floor(f.c.Date.now()/1000)+300})})};
+ const r=post('', 'authPortalLink',{record:{portalToken:'a.b.c',email:'staff@example.test',proof,confirmed:true,role:'ADMIN',employeeId:other}});
+ assert(r.ok);assert.equal(r.result.user.role,'EMPLOYEE');assert.equal(r.result.user.employeeId,staff);
+ const me=post(r.result.sessionToken,'portalRead',{PEGAWAI_ID:other,role:'ADMIN'});assert(me.ok);assert.equal(me.result.profile.NAMA,'Pegawai Uji');assert(!JSON.stringify(me).includes('Pegawai Lain'));
+ assert.equal(post(r.result.sessionToken,'bootstrap').error,'ADMIN_REQUIRED');assert.equal(post(r.result.sessionToken,'authUsers').error,'ADMIN_REQUIRED');
+ const again=post('', 'authPortalLogin',{record:{portalToken:'a.b.c'}});assert(again.ok);assert.equal(again.result.user.employeeId,staff);
 });
