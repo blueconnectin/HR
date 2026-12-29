@@ -29,8 +29,9 @@ test('explicit HR link requires verified portal admin and native password; revok
 });
 test('owner diagnostic sends only synthetic token and never mutates HR data',()=>{
  const f=authFixture();
- let calls=0;
+ let calls=0,scopeChecks=0;
+ f.c.ScriptApp={AuthMode:{FULL:'full'},requireScopes:(mode,scopes)=>{scopeChecks++;assert.equal(mode,'full');assert.equal(scopes.length,1);assert.equal(scopes[0],'https://www.googleapis.com/auth/script.external_request');}};
  f.c.UrlFetchApp={fetch:(url,opts)=>{calls++;assert.equal(url,'https://mobile.blueconnect.id/api/hr/identity');assert.equal(opts.headers.Authorization,'Bearer a.b.c');return {getResponseCode:()=>401}}};
  f.setUser('not-owner@example.test','owner@example.test');assert.throws(()=>f.c.testHRPortalConnection(),/OWNER_REQUIRED/);assert.equal(calls,0);
- f.setUser('owner@example.test');f.c.testHRPortalConnection();assert.equal(calls,1);assert.match(f.logs.at(-1),/HTTP 401/);assert(!f.sheets.Portal_HR_Links);
+ f.setUser('owner@example.test');f.c.testHRPortalConnection();assert.equal(calls,1);assert.equal(scopeChecks,1);assert.match(f.logs.at(-1),/HTTP 401/);assert(!f.sheets.Portal_HR_Links);
 });
