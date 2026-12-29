@@ -179,6 +179,7 @@ function prepareHRAdminSetup(){
  * Sends only a synthetic invalid token; no account or employee data. */
 function testHRPortalConnection(){
  hrOwner_();
+ ScriptApp.requireScopes(ScriptApp.AuthMode.FULL,['https://www.googleapis.com/auth/script.external_request']);
  try{
   const response=UrlFetchApp.fetch('https://mobile.blueconnect.id/api/hr/identity',{method:'get',headers:{Authorization:'Bearer a.b.c'},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});
   const status=response.getResponseCode();
