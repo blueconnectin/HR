@@ -44,7 +44,7 @@ test('legacy missing date preserved and additive migration accepts original 4 co
  const r=add(f,e);assert(r.ok);
  const all=f.request('bootstrap').contracts;
  assert.equal(all[0].ID,'legacy');assert.equal(all[0].MULAI_PADA,'');assert.equal(all[0].BERAKHIR_PADA,'2026-12-20');
- assert.equal(f.sheets.HR_Kontrak.rows[0].length,10);
+ assert.equal(f.sheets.HR_Kontrak.rows[0].length,11);assert.equal(f.sheets.HR_Kontrak.rows[0].at(-1),'JENIS_NAMA');
 });
 test('profile edit failure rolls back already-updated employee; does not change contract rows',()=>{
  const f=fixture(),e=employee(f),before=f.request('bootstrap');

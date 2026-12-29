@@ -11,7 +11,28 @@ function hrEnsureColumns_(name,base,extra){
 }
 function hrEnsureProfile_(){return hrEnsureColumns_('HR_Profil',HR_PROFILE_HEADERS_,[]);}
 function hrPhone_(value){if(value===undefined||value===null||value==='')return '';if(typeof value!=='string')throw Error('TELEPON_TIDAK_VALID');const s=value.trim();if(!s)return '';if(s.length>40||!/^\+?[0-9 ()\-.]+$/.test(s))throw Error('TELEPON_TIDAK_VALID');return "'"+s;}
-function hrProfileInput_(input,old){if(input===undefined)input=old||{};if(!input||typeof input!=='object'||Array.isArray(input))throw Error('PROFIL_TIDAK_VALID');const kind=hrText_(input.JENIS_KONTRAK||'',30);if(kind&&!['PKWT','PKWTT','MAGANG','FREELANCE','LAINNYA'].includes(kind))throw Error('JENIS_KONTRAK_TIDAK_VALID');return {ALAMAT:hrText_(input.ALAMAT||'',1000),KONTAK_DARURAT_NAMA:hrText_(input.KONTAK_DARURAT_NAMA||'',120),KONTAK_DARURAT_HUBUNGAN:hrText_(input.KONTAK_DARURAT_HUBUNGAN||'',60),KONTAK_DARURAT_TELEPON:hrPhone_(input.KONTAK_DARURAT_TELEPON||''),JENIS_KONTRAK:kind};}
+// Stable relationship type IDs preserve legacy profile/contract references. Defaults
+// are virtual until the first master edit, so bootstrap does not mutate Sheets.
+const HR_KIND_HEADERS_=['ID','NAMA','AKTIF','REVISI'];
+function hrKindDefaults_(){return [['PKWT','PKWT / Kontrak'],['PKWTT','PKWTT / Tetap'],['MAGANG','Magang'],['FREELANCE','Freelance'],['LAINNYA','Lainnya']].map(([ID,NAMA])=>({ID,NAMA,AKTIF:true,REVISI:0}));}
+function hrKindRows_(){const rows=hrRows_('HR_JenisHubunganKerja');return rows.length?rows:hrKindDefaults_();}
+function hrKindLabel_(id,kinds){return kinds.find(k=>k.ID===id)?.NAMA||'Belum ditetapkan';}
+function hrKindInput_(value,previous,kinds){const id=hrText_(value||'',30);if(!id)return '';if(id===previous)return id;if(!kinds.some(k=>k.ID===id&&k.AKTIF===true))throw Error('JENIS_KONTRAK_TIDAK_VALID');return id;}
+function hrKindSave_(p,actor){
+ const kinds=hrKindRows_(),name=hrText_(p.NAMA,80);if(!name)throw Error('NAMA_WAJIB');
+ if(typeof p.AKTIF!=='boolean')throw Error('DATA_TIDAK_VALID');
+ const old=p.ID?kinds.find(k=>k.ID===p.ID):null;if(p.ID&&!old)throw Error('JENIS_KONTRAK_TIDAK_VALID');
+ if(old&&Number(p.REVISI)!==Number(old.REVISI))throw Error('DATA_BERUBAH_MUAT_ULANG');
+ if(kinds.some(k=>k.ID!==p.ID&&String(k.NAMA).trim().toLowerCase()===name.toLowerCase()))throw Error('NAMA_SUDAH_ADA');
+ const id=old?old.ID:'JHK-'+Utilities.getUuid().replace(/-/g,'').slice(0,24);
+ let sh=hrBook_().getSheetByName('HR_JenisHubunganKerja');
+ if(!sh)sh=hrBook_().insertSheet('HR_JenisHubunganKerja');
+ if(!sh.getLastRow()){const rows=[HR_KIND_HEADERS_,...hrKindDefaults_().map(k=>HR_KIND_HEADERS_.map(h=>k[h]))];sh.getRange(1,1,rows.length,HR_KIND_HEADERS_.length).setValues(rows);sh.setFrozenRows(1);}
+ else if(JSON.stringify(sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0])!==JSON.stringify(HR_KIND_HEADERS_))throw Error('HEADER_TIDAK_SESUAI');
+ hrUpsert_('HR_JenisHubunganKerja',{ID:id,NAMA:name,AKTIF:p.AKTIF,REVISI:old?.REVISI||0});
+ hrBook_().getSheetByName('HR_Audit').appendRow([new Date().toISOString(),actor,'SAVE_RELATIONSHIP_KIND',id]);return {ok:true,id};
+}
+function hrProfileInput_(input,old,kinds=hrKindRows_()){if(input===undefined)input=old||{};if(!input||typeof input!=='object'||Array.isArray(input))throw Error('PROFIL_TIDAK_VALID');const kind=hrKindInput_(input.JENIS_KONTRAK,old?.JENIS_KONTRAK,kinds);return {ALAMAT:hrText_(input.ALAMAT||'',1000),KONTAK_DARURAT_NAMA:hrText_(input.KONTAK_DARURAT_NAMA||'',120),KONTAK_DARURAT_HUBUNGAN:hrText_(input.KONTAK_DARURAT_HUBUNGAN||'',60),KONTAK_DARURAT_TELEPON:hrPhone_(input.KONTAK_DARURAT_TELEPON||''),JENIS_KONTRAK:kind};}
 function hrProfileEmployees_(){const profiles=new Map();for(const p of hrRows_('HR_Profil'))if(!profiles.has(p.PEGAWAI_ID))profiles.set(p.PEGAWAI_ID,p);return hrRows_('HR_Pegawai').map(e=>({...e,PROFIL:profiles.get(e.ID)||{}}));}
 function hrDocumentList_(){const uploads=new Map();for(const u of hrRows_('HR_Unggahan')){const key=JSON.stringify([u.ID,u.DRIVE_FILE_ID]);if(u.STATUS==='SIAP'&&!uploads.has(key))uploads.set(key,u);}return hrRows_('HR_Dokumen').map(d=>{const u=uploads.get(JSON.stringify([d.ID,d.DRIVE_FILE_ID]));return {...d,MANAGED_UPLOAD:!!u,...(u?{MIME_TYPE:u.MIME_TYPE,UKURAN_BYTES:Number(u.UKURAN_BYTES),NAMA_FILE:u.NAMA_FILE}:{})};});}
 // Company-specific requirements are configured by HR; no mandatory document list is assumed.
