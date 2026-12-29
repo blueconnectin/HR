@@ -6,3 +6,18 @@ test('HR setup code is owner-issued and single-use; anonymous employee access st
 test('staff cannot administer accounts; password reset and disable revoke HR sessions',()=>{const f=authFixture(),a=admin(f),s=salt();const created=f.auth('authCreateUser',{name:'Tim HR',email:'staff@example.test',role:'HR',salt:s,proof:proof('Staff-12345',s)},a.sessionToken);assert(created.ok);const staff=f.auth('authLogin',{email:'staff@example.test',proof:proof('Staff-12345',s)}).result;assert.equal(f.auth('authUsers',{},staff.sessionToken).error,'ADMIN_REQUIRED');assert(f.post({action:'bootstrap',sessionToken:staff.sessionToken}).ok);const t=salt();assert(f.auth('authPassword',{id:created.result.id,salt:t,proof:proof('Changed-123',t)},a.sessionToken).ok);assert.equal(f.auth('authMe',{},staff.sessionToken).error,'AUTH_REQUIRED');assert(!JSON.stringify(f.sheets.HR_Akun.rows).includes('Staff-12345'));assert(!JSON.stringify(f.sheets.HR_Akun.rows).includes(staff.sessionToken));assert.equal(f.auth('authSetActive',{id:a.user.id,active:false},a.sessionToken).error,'CANNOT_DISABLE_SELF');});
 test('HR login throttles repeated failures and expires native sessions',()=>{const f=authFixture(),a=admin(f);for(let i=0;i<10;i++)assert.equal(f.auth('authLogin',{email:'admin@example.test',proof:'f'.repeat(64)}).error,'INVALID_CREDENTIALS');assert.equal(f.auth('authLogin',{email:'admin@example.test',proof:'f'.repeat(64)}).error,'TOO_MANY_ATTEMPTS');f.advance(28800001);assert.equal(f.auth('authMe',{},a.sessionToken).error,'AUTH_REQUIRED');});
 module.exports={authFixture};
+test('appStart returns user and the existing bootstrap together without trusting client roles',()=>{
+ const f=authFixture(),a=admin(f);
+ assert.equal(f.post({action:'appStart',admin:true,role:'ADMIN'}).error,'AUTH_REQUIRED');
+ const old=f.post({action:'bootstrap',sessionToken:a.sessionToken}).result;
+ const before=f.calls.opens;
+ const start=f.post({action:'appStart',sessionToken:a.sessionToken,role:'EMPLOYEE'});
+ assert(start.ok);assert.equal(start.result.user.role,'ADMIN');
+ assert.deepEqual(start.result.bootstrap,old);
+ assert.equal(f.calls.opens-before,1);
+ const s=salt();f.auth('authCreateUser',{name:'Tim HR',email:'staff@example.test',role:'HR',salt:s,proof:proof('Staff-12345',s)},a.sessionToken);
+ const staff=f.auth('authLogin',{email:'staff@example.test',proof:proof('Staff-12345',s)}).result;
+ const hr=f.post({action:'appStart',sessionToken:staff.sessionToken,role:'ADMIN'});
+ assert(hr.ok);assert.equal(hr.result.user.role,'HR');assert(hr.result.bootstrap);
+ f.advance(28800001);assert.equal(f.post({action:'appStart',sessionToken:a.sessionToken}).error,'AUTH_REQUIRED');
+});

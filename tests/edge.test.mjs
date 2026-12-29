@@ -11,3 +11,11 @@ test('HR SSO rejects forged token shape and exchanges proof without exposing pas
  assert.equal((await handleHR({request:req({action:'authPortalLink',record:{...record,portalToken:'bad'}}),env},bridge)).status,403);assert.equal(count,0);
  const r=await handleHR({request:req({action:'authPortalLink',record}),env},bridge);assert.equal(r.status,200);assert.match(r.headers.get('Set-Cookie'),/HttpOnly; Secure/);assert(!(await r.text()).includes('b'.repeat(64)));
 });
+test('combined app startup requires a valid session cookie and returns no-store',async()=>{
+ let calls=0;
+ const bridge=async(u,o)=>{calls++;assert.equal(JSON.parse(o.body).sessionToken,'a'.repeat(64));return Response.json({ok:true,result:{user:{role:'HR'},bootstrap:{employees:[]}}});};
+ const anon=await handleHR({request:req({action:'appStart',sessionToken:'a'.repeat(64),admin:true}),env},bridge);
+ assert.equal(anon.status,401);assert.equal(calls,0);
+ const ok=await handleHR({request:req({action:'appStart'},'__Host-hr_session='+'a'.repeat(64)),env},bridge);
+ assert.equal(ok.status,200);assert.equal(ok.headers.get('Cache-Control'),'no-store');assert.equal(calls,1);
+});
