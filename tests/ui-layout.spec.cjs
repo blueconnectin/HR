@@ -64,3 +64,11 @@ test('empty dashboard data stays honest, scoped and responsive',async({page},inf
  await expect(page.locator('#management .insight-hero')).toContainText('Bukan persentase kehadiran');await expect(page.locator('#management .dash-currency')).toHaveCount(0);await noOverflow(page);await snap(page,info,'empty-management');
  expect(calls.filter(x=>x==='dashboardRead')).toHaveLength(1);expect(calls).not.toContain('attendanceRead');expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
+
+test('NIP is server-generated and read-only in the employee form',async({page})=>{
+ await page.setViewportSize({width:430,height:900});const {errors,calls,unexpected}=await mount(page,'ADMIN');
+ await go(page,'employees');await page.locator('#add').click();
+ await expect(page.locator('#editor')).toBeVisible();
+ const nip=page.locator('#editor input[name="NIP"]');await expect(nip).toHaveAttribute('readonly','');await expect(nip).toHaveValue('');await expect(nip).toHaveAttribute('placeholder','Dibuat otomatis saat disimpan');
+ await expect(page.locator('#editor input[name="TANGGAL_MASUK"]')).toHaveAttribute('required','');await noOverflow(page);expect(errors).toEqual([]);expect(unexpected).toEqual([]);expect(calls).not.toContain('saveEmployee');
+});
