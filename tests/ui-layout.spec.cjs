@@ -4,6 +4,7 @@ const root=path.resolve(__dirname,'../web');
 const demo={employees:[{ID:'emp1',NIP:'UJI-001',NAMA:'Andi Contoh',EMAIL:'andi@example.invalid',DIVISI_ID:'d1',JABATAN_ID:'j1',STATUS_ID:'s1',AKTIF:true,REVISI:1,PROFIL:{}},{ID:'emp2',NIP:'UJI-002',NAMA:'Nama Pegawai Contoh dengan Teks Panjang',DIVISI_ID:'d1',JABATAN_ID:'j1',STATUS_ID:'s1',AKTIF:true,ATASAN_ID:'emp1',REVISI:1,PROFIL:{}}],divisions:[{ID:'d1',NAMA:'Operasional',AKTIF:true}],positions:[{ID:'j1',NAMA:'Teknisi',AKTIF:true}],statuses:[{ID:'s1',NAMA:'Kontrak',AKTIF:true}],contracts:[],documents:[],documentRequirements:[],storageReady:false};
 const month='2026-12',day='2026-12-27';
 const response=(action,body,role)=>{switch(action){
+case'appStart':return {user:{name:'Akun Uji',email:'uji@example.invalid',role},...(['ADMIN','HR'].includes(role)?{bootstrap:demo}:{})};
 case'authConfig':return {setupRequired:false};
 case'authMe':return {user:{name:'Akun Uji',email:'uji@example.invalid',role}};
 case'bootstrap':return demo;
@@ -32,7 +33,7 @@ async function snap(page,info,name){await page.evaluate(async()=>{await document
 async function go(page,view,nav='nav'){await page.locator(nav+' a[href="#'+view+'"]:visible').first().click();await expect(page.locator('#'+view)).toBeVisible();}
 for(const width of [360,430,768,1366])test('admin modules remain themed, responsive and clickable '+width,async({page},info)=>{
  await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,'ADMIN');
- await expect(page.locator('#overview .stats')).toBeVisible();await expect(page.locator('#overview .insight-hero')).toContainText('2 / 2');await expect(page.locator('#overview .insight-ring-label')).toHaveText('100%');await expect(page.locator('#overview .insight-composition')).toContainText('Operasional');await expect(page.locator('#overview .insight-composition meter')).toHaveAttribute('value','2');expect(calls).not.toContain('dashboardRead');expect(calls).not.toContain('attendanceRead');await expect(page.locator('#overview .stat').first()).toHaveCSS('border-top-color','rgb(233, 224, 243)');await noOverflow(page);
+ await expect(page.locator('#overview .stats')).toBeVisible();await expect(page.locator('#overview .insight-hero')).toContainText('2 / 2');await expect(page.locator('#overview .insight-ring-label')).toHaveText('100%');await expect(page.locator('#overview .insight-composition')).toContainText('Operasional');await expect(page.locator('#overview .insight-composition meter')).toHaveAttribute('value','2');expect(calls).not.toContain('dashboardRead');expect(calls).not.toContain('attendanceRead');expect(calls).toEqual(['appStart']);await expect(page.locator('#overview .stat').first()).toHaveCSS('border-top-color','rgb(233, 224, 243)');await noOverflow(page);
  if(width<=900){await expect(page.locator('#mobile-nav')).toBeVisible();await expect(page.locator('#desktop-nav')).toBeHidden();await expect(page.locator('#mobile-nav a')).toHaveCount(4);}else{await expect(page.locator('#desktop-nav')).toBeVisible();}
  await snap(page,info,'beranda');await go(page,'employees');await expect(page.locator('#employees .panel')).toBeVisible();await noOverflow(page);await snap(page,info,'pegawai');
  await go(page,'documents');await expect(page.locator('#documents .panel').first()).toBeVisible();await noOverflow(page);await snap(page,info,'dokumen');
@@ -57,7 +58,7 @@ for(const [role,width]of [['EMPLOYEE',430],['FINANCE',430],['MANAGER',430],['HR'
 test('empty dashboard data stays honest, scoped and responsive',async({page},info)=>{
  await page.setViewportSize({width:360,height:900});
  const emptyHead={total:0,active:0,inactive:0,withoutManager:0,divisions:[],statuses:[]},emptyAttendance={scheduled:0,complete:0,partial:0,notRecorded:0,lateRecorded:0,lateMeasured:0};
- const {errors,calls,unexpected}=await mount(page,'HR',{bootstrap:d=>({...d,employees:[],divisions:[]}),dashboardRead:d=>({...d,headcount:emptyHead,attendance:emptyAttendance})});
+ const {errors,calls,unexpected}=await mount(page,'HR',{appStart:d=>({...d,bootstrap:{...d.bootstrap,employees:[],divisions:[]}}),dashboardRead:d=>({...d,headcount:emptyHead,attendance:emptyAttendance})});
  await expect(page.locator('#overview .insight-ring-label')).toHaveText('—');await expect(page.locator('#overview .insight-hero')).toContainText('Belum ada pegawai tercatat.');
  await expect(page.locator('#overview .insight-composition')).toContainText('Belum ada data tercatat.');await noOverflow(page);
  await page.locator('#overview .insight-management-link').click();await expect(page.locator('#management .insight-ring-label')).toHaveText('—');await expect(page.locator('#management .insight-hero')).toContainText('Belum ada jadwal tercatat pada bulan ini.');

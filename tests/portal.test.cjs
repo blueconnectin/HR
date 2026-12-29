@@ -22,6 +22,7 @@ test('portal identity is Admin-assigned, unique and active; existing auth schema
  const {f,admin,staff,staffToken,hrToken,create,post}=sample();
  assert.equal(f.sheets.HR_Akun.rows[0].at(-1),'PEGAWAI_ID');assert.equal(create('EMPLOYEE',staff,'duplicate@example.test').error,'AKUN_PEGAWAI_SUDAH_ADA');assert.equal(create('EMPLOYEE','missing','missing@example.test').error,'PEGAWAI_TIDAK_DITEMUKAN');assert.equal(create('HR',staff,'bad-role@example.test').error,'INVALID_ACCOUNT');
  const me=post(staffToken,'authMe');assert.equal(me.result.user.employeeId,staff);assert.equal(me.result.user.role,'EMPLOYEE');
+ const start=post(staffToken,'appStart',{role:'ADMIN',admin:true});assert(start.ok);assert.equal(start.result.user.role,'EMPLOYEE');assert.equal(start.result.bootstrap,undefined);
  assert.equal(post(staffToken,'authUsers').error,'ADMIN_REQUIRED');assert.equal(post(hrToken,'authCreateUser',{record:{role:'MANAGER',employeeId:staff}}).error,'ADMIN_REQUIRED');assert(post(admin.sessionToken,'bootstrap').ok);
 });
 test('portal data only own projection, manager only pending direct reports, HR API denied even forged role/id',()=>{
