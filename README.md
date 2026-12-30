@@ -53,7 +53,7 @@ Validasi tipe berkas memeriksa isi awal (PDF/JPEG/PNG), bukan hanya ekstensi. Fo
 
 ## Skema penghasilan dan simulasi
 
-Menu Penghasilan khusus ADMIN. Desktop: sidebar; HP: Lainnya → Penghasilan pegawai. Impor berkas JSON pengaturan perusahaan pada penggunaan pertama. Berkas tidak dipublikasikan pada repository dan hanya dikirim melalui sesi admin ke Sheets privat. Impor divalidasi sebelum perubahan tabel. Tidak ada pegawai yang otomatis ditetapkan gajinya.
+Menu Penghasilan khusus ADMIN. Desktop: sidebar; HP: Lainnya → Penghasilan pegawai. Pada penggunaan pertama, isi formulir pengaturan disetujui perusahaan langsung di aplikasi. Nominal tidak diisi otomatis; admin dapat pula memakai impor JSON lama dari menu tambahan. Konfigurasi hanya dikirim melalui sesi admin ke Sheets privat dan divalidasi sebelum perubahan tabel. Tidak ada pegawai yang otomatis ditetapkan gajinya.
 
 Pengaturan versi 1 memuat `schemes` (dua ID IKR_SALES dan FIXED) dan `references` (JABATAN, LEVEL, MINIMUM, MAKSIMUM). Skema variabel memiliki TETAP, TARIF_TIM, dan KOMISI_SALES; pembagian instalasi selalu rata untuk dua anggota. Skema tetap tidak menerima insentif/komisi. Nominal perusahaan disediakan melalui berkas privat; contoh pengujian memakai angka fiktif.
 
@@ -153,3 +153,6 @@ Payroll Aktual tetap tersedia. Konstanta `HR_LIGHT_MODE` dapat dikembalikan ke
 `false` untuk tampilan lengkap. Pengujian mengukur pembacaan tab yang dihindari,
 bukan waktu respons produksi; kecepatan aktual juga bergantung pada jaringan dan
 Apps Script.
+
+### Persiapan modul HR
+Penyimpanan dokumen disiapkan pemilik proyek dengan fungsi setupHRDocumentStorage yang sudah ada, tanpa memperluas izin. Status koneksi terlihat pada Dokumen. Jika belum ada shift, jenis cuti/izin atau penetapan penghasilan, tombol utama membuka pengaturan yang relevan. Tidak ada data dummy, pengaturan gaji, shift, kuota, atau evaluasi yang dibuat otomatis. Pengaturan dan data tetap dimuat saat menu dibuka.
