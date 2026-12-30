@@ -494,4 +494,281 @@ body:not(.auth-mode){background:var(--hr-workspace)}
 }
 @media(max-width:390px){#hr-app .home-metric.stat{padding:10px}#hr-app .home-metric.stat small{font-size:12px}#hr-app .home-metric.stat strong{font-size:30px}#hr-app .home-metric.stat:nth-child(-n+2) strong{font-size:36px}}
 
+/* HR polish: compact searchable directory, aligned records and more deliberate
+   spacing across the violet workspace. Existing data and routes are unchanged. */
+#hr-app .employee-filters.panel{padding:12px;margin-bottom:12px}
+#hr-app .compact-employee-toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:stretch;margin:0}
+#hr-app .employee-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-width:0}
+#hr-app .employee-search-row #search{grid-column:auto;min-width:0;max-width:100%;width:100%;min-height:44px;background:#f8f6fb}
+#hr-app .employee-search-row #employee-filter-toggle{grid-column:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;padding:8px 12px;border-color:#d8c7ed;color:#592a98;font-size:14px;white-space:nowrap;width:auto}
+#hr-app #employee-filter-toggle[aria-expanded=true]{background:#f0e7fd;border-color:#9e74d9}
+#hr-app .filter-count{min-width:20px;min-height:20px;display:inline-grid;place-items:center;border-radius:10px;background:#6337a3;color:white;font-size:12px;font-weight:700}
+#hr-app .employee-filter-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 0 0;border-top:1px solid var(--hr-border)}
+#hr-app .employee-filter-options label{min-width:0;font-size:12px;font-weight:650;color:var(--hr-muted)}
+#hr-app .employee-filter-options select{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;margin-top:4px;text-overflow:ellipsis}
+#hr-app .employee-filter-meta{display:flex;align-items:center;justify-content:flex-end;gap:8px;color:var(--hr-muted);font-size:12px}
+#hr-app .employee-filter-meta .filter-reset{min-height:44px;width:auto;padding:8px 12px;border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;font-size:13px}
+#hr-app .employee-directory .employee-directory-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#hr-app .employee-directory .employee-directory-head>div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#hr-app .employee-directory .employee-directory-head>.employee-directory-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+#hr-app .employee-directory-tools button{min-height:40px;white-space:nowrap;padding:8px 12px;font-size:13px}
+#hr-app .employee-directory-tools #employee-export{color:#592a98}
+#hr-app .employee-directory .employee-directory-head .pill{font-size:12px;padding:4px 8px}
+#hr-app .employee-directory .employee-table table{table-layout:fixed}
+#hr-app .employee-table th:first-child{width:28%}
+#hr-app .employee-table th:nth-child(2){width:25%}
+#hr-app .employee-table th:nth-child(3){width:20%}
+#hr-app .employee-table th:nth-child(4){width:12%}
+#hr-app .employee-table th:nth-child(5){width:15%}
+#hr-app .employee-table td,#hr-app .employee-table th,#hr-app .employee-table .text-button,#hr-app .employee-mobile-info,#hr-app .employee-mobile-info p,#hr-app .employee-mobile-info .text-button{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#hr-app .employee-table td .pill,#hr-app .employee-mobile-badges .pill{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#hr-app .employee-directory .employee-mobile-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start;padding:12px 0}
+#hr-app .employee-mobile-identity{min-width:0}
+#hr-app .employee-mobile-identity .person{align-items:flex-start;gap:10px}
+#hr-app .employee-mobile-info{flex:1}
+#hr-app .employee-mobile-info .text-button{font-size:15px;line-height:1.35;min-height:44px;font-weight:750;padding:4px 0}
+#hr-app .employee-mobile-info .employee-mobile-nip{margin:0;color:var(--hr-muted);font-size:12px}
+#hr-app .employee-mobile-info p{margin:4px 0 0;font-size:13px;line-height:1.4;color:var(--hr-muted)}
+#hr-app .employee-mobile-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+#hr-app .employee-mobile-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+#hr-app .employee-mobile-badges .pill{margin:0;line-height:1.35}
+#hr-app .employee-mobile-bottom .employee-actions{margin-left:auto;flex-shrink:0}
+#hr-app .employee-directory .employee-mobile-bottom .employee-actions button{min-height:44px;min-width:44px}
+#hr-app .employee-page{padding-top:12px;gap:8px}
+#hr-app .employee-pager button{min-width:44px;min-height:44px}
+/* Long content and compact form footing: keep wrapping in local surfaces rather
+   than clipping buttons or causing an entire-page horizontal scrollbar. */
+#hr-app .panel,#hr-app .row,#hr-app .doc-row,#hr-app .section-head,#hr-app .pay-input-row,#hr-app .contract-card{min-width:0}
+#hr-app .row>div,#hr-app .row>span,#hr-app .doc-row>div,#hr-app .section-head>div,#hr-app .contract-card>div{min-width:0;overflow-wrap:anywhere}
+#hr-app .section-head h2,#hr-app .section-head h3,#hr-app .person p,#hr-app .profile-heading h3,#hr-app .profile-heading p{overflow-wrap:anywhere}
+#hr-app .section-head>button,#hr-app .doc-actions button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+#hr-app .profile-tabs{scrollbar-width:thin}
+#hr-app .profile-tabs button{flex-shrink:0}
+#hr-app .profile-enterprise .profile-heading{min-width:0;flex:1 1 0}
+#hr-app .profile-enterprise .profile-heading>div{min-width:0;flex:1 1 0}
+#hr-app .profile-enterprise .profile-actions button{white-space:normal;overflow-wrap:anywhere;min-height:44px}
+#hr-app #editor #edit-form,#hr-app #editor #fields{min-width:0;max-width:100%}
+#hr-app #editor #fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+#hr-app #editor #fields:has(.profile-enterprise){grid-template-columns:minmax(0,1fr)}
+#hr-app #editor #fields input,#hr-app #editor #fields select,#hr-app #editor #fields textarea{max-width:100%;min-width:0}
+#hr-app #editor .dialog-heading{position:sticky;top:0;background:#fff;padding:0 0 8px;z-index:2}
+#hr-app #editor:has(.profile-enterprise) .dialog-heading{background:var(--hr-workspace)}
+#hr-app #editor .dialog-heading h2{margin:0;min-width:0;overflow-wrap:anywhere}
+#hr-app #editor #save{min-height:44px}
+#hr-app .home-metrics.stats{padding-bottom:20px;gap:12px}
+#hr-app .home-metric.stat{min-height:132px;padding:16px;gap:6px}
+#hr-app .home-metric.stat:nth-child(-n+2) strong{font-size:clamp(36px,4vw,48px)}
+#hr-app .home-insight-grid{gap:16px}
+#hr-app .home-composition,#hr-app .home-priorities{min-height:0;padding:20px}
+#hr-app .home-division-body{gap:16px}
+#hr-app .home-division-ring{max-width:152px}
+#hr-app .home-division-legend li{min-width:0;overflow-wrap:anywhere;gap:8px}
+#hr-app .home-priority-row{padding:12px 0}
+@media(min-width:901px) and (max-width:1100px){
+ #hr-app #employees .employee-table{display:none}
+ #hr-app #employees .list-mobile{display:block}
+ #hr-app .home-metrics.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+ #hr-app .employee-directory .employee-directory-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ #hr-app .employee-directory .employee-directory-head>div:first-child{display:grid;justify-items:start;gap:4px}
+ #hr-app .employee-directory .employee-directory-tools{align-items:center;justify-content:flex-end}
+ #hr-app .employee-directory-tools button{min-height:44px;padding:8px 10px}
+ #hr-app #editor #fields{grid-template-columns:minmax(0,1fr)}
+ #hr-app .home-insight-grid{gap:0}
+ #hr-app .home-composition,#hr-app .home-priorities{padding:16px}
+ #hr-app .home-metrics.stats{padding-bottom:16px;gap:8px}
+ #hr-app .home-metric.stat{min-height:100px;padding:12px;gap:4px}
+ #hr-app .home-metric.stat:nth-child(-n+2){min-height:108px}
+ #hr-app .home-metric.stat:nth-child(-n+2) strong{font-size:36px}
+ #hr-app .home-priority-row{padding:12px 0}
+ #hr-app .home-division-ring{max-width:130px}
+ #hr-app .home-division-ring small{font-size:10px}
+}
+@media(max-width:540px){
+ #hr-app .heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:16px var(--hr-gutter);align-items:center}
+ #hr-app .heading h1{font-size:28px}
+ #hr-app .heading p{font-size:13px;line-height:1.45}
+ #hr-app .heading>.primary{width:auto;font-size:13px;padding:8px 10px;max-width:160px;white-space:normal}
+ #hr-app .profile-tabs{display:flex;flex-wrap:wrap;overflow:visible}
+ #hr-app .profile-tabs button{flex:1 0 30%;min-width:0;white-space:normal;padding:8px 6px;font-size:12px}
+ #hr-app .employee-directory .employee-directory-head{grid-template-columns:minmax(0,1fr);gap:8px}
+ #hr-app .employee-directory .employee-directory-head>div:first-child{display:flex;align-items:center;gap:8px}
+ #hr-app .employee-directory .employee-directory-tools{justify-content:flex-start}
+ #hr-app .employee-mobile-bottom .employee-actions{margin-left:0}
+ #hr-app .employee-directory .employee-mobile-row{gap:6px}
+ #hr-app .employee-filter-options select{font-size:14px}
+ #hr-app .employee-search-row #employee-filter-toggle{font-size:13px;padding:8px 10px}
+ #hr-app .employee-search-row #search{font-size:16px}
+ #hr-app .home-metric.stat{padding:10px}
+}
+
+
+#hr-app .empty{padding:20px 12px;line-height:1.5;font-size:14px;color:var(--hr-muted);overflow-wrap:anywhere}
+#hr-app .ops-week-empty{margin:8px 0 0;border:1px dashed var(--hr-border);border-radius:10px;background:#fff}
+@media(max-width:600px){
+ #hr-app #attendance .ops-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;align-items:end}
+ #hr-app #attendance .ops-filters label{grid-column:auto;min-width:0}
+ #hr-app #attendance .ops-filters input{min-height:44px;width:100%;min-width:0;max-width:100%;font-size:14px;padding-inline:8px}
+ #hr-app #attendance .ops-filters button{grid-column:1/-1;min-height:44px;margin:0}
+ #hr-app .toolbar:has(>label input:is([type=month],[type=number])):has(>button):not(:has(>label~label)){display:grid;grid-template-columns:minmax(0,1fr) minmax(88px,auto);align-items:end;gap:8px}
+ #hr-app .toolbar:has(>label input:is([type=month],[type=number])):has(>button):not(:has(>label~label))>label{max-width:none;min-width:0;width:100%}
+ #hr-app .toolbar:has(>label input:is([type=month],[type=number])):has(>button):not(:has(>label~label))>label input{min-height:44px;font-size:14px;max-width:100%;min-width:0}
+ #hr-app .toolbar:has(>label input:is([type=month],[type=number])):has(>button):not(:has(>label~label))>button{min-height:44px;max-width:132px;white-space:normal;font-size:13px;padding-inline:10px}
+}
+
+/* Card directory: distinct employee surfaces, consistent scan order, private avatar fallback. */
+#hr-app #employees .card-directory{padding:0;background:transparent;box-shadow:none;border:0;border-radius:0;overflow:visible}
+#hr-app #employees .card-directory .employee-directory-head{padding:16px 18px 10px;margin:0;gap:10px;display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--hr-border);border-bottom:0;border-radius:14px 14px 0 0}
+#hr-app #employees .card-directory .employee-directory-head>div:first-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+#hr-app #employees .card-directory .employee-directory-head h2{font-size:20px;line-height:1.2}
+#hr-app #employees .card-directory .employee-directory-head .pill{margin:0;background:none;color:#655b76;border:0;padding:0;font-size:12px;font-weight:600;white-space:nowrap}
+#hr-app #employees .card-directory .employee-directory-tools{display:flex;gap:6px;flex-wrap:nowrap;flex-shrink:0}
+#hr-app #employees .card-directory .employee-directory-tools button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 10px;border:1px solid var(--hr-border);font-size:13px;border-radius:9px;color:#54288c;background:#fff}
+#hr-app #employees .card-directory .directory-filter-bar{padding:0 18px 14px;background:#fff;border:1px solid var(--hr-border);border-top:0;border-radius:0 0 14px 14px}
+#hr-app #employees .card-directory .employee-search-row #search{background:#f9f7fc;border-color:#dcd2e8}
+#hr-app #employees .employee-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:14px;margin-top:14px;align-items:stretch}
+#hr-app #employees .employee-card{display:grid;grid-template-columns:64px minmax(0,1fr) auto;grid-template-areas:"avatar identity status" "avatar role role" "footer footer footer";grid-template-rows:auto 1fr auto;align-content:stretch;align-items:start;gap:4px 12px;padding:16px 16px 4px;min-width:0;background:#fff;border:1px solid #e2d8ef;border-top:3px solid #8251c7;border-radius:14px;box-shadow:0 3px 10px rgba(54,28,93,.045)}
+#hr-app #employees .employee-card:hover{border-color:#c4acdf;border-top-color:#8251c7;box-shadow:0 5px 14px rgba(54,28,93,.075)}
+#hr-app #employees .employee-card-heading{display:contents}
+.employee-photo-avatar{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;flex:0 0 64px;border-radius:14px;background:#eee5fa;color:#61349c;font-size:22px;font-weight:750;overflow:hidden;line-height:1;position:relative}
+.employee-photo-avatar img{display:block;width:100%;height:100%;object-fit:cover}
+#hr-app #employees .employee-card .employee-photo-avatar{grid-area:avatar}
+#hr-app #employees .employee-card-status{grid-area:status;min-width:0;justify-self:end}
+#hr-app #employees .employee-card-identity{grid-area:identity;min-width:0}
+#hr-app #employees .employee-card-role{grid-area:role;min-width:0;margin:1px 0 7px}
+#hr-app #employees .employee-card .directory-identity{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;padding:0;min-height:44px;text-align:left;min-width:0;color:#251a36;background:transparent;border:0;white-space:normal;overflow-wrap:anywhere}
+#hr-app #employees .employee-card .directory-identity strong{font-size:16px;font-weight:750;line-height:1.27;overflow-wrap:anywhere}
+#hr-app #employees .employee-card .directory-identity small{font-size:12px;font-weight:500;color:#655b76;line-height:1.3;overflow-wrap:anywhere}
+#hr-app #employees .employee-card .directory-position{display:block;color:#2c2439;font-size:13px;line-height:1.35;font-weight:650;overflow-wrap:anywhere}
+#hr-app #employees .employee-card .directory-division{display:block;color:#655b76;font-size:12px;line-height:1.35;margin-top:3px;overflow-wrap:anywhere}
+#hr-app #employees .employee-card .contract-pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;min-height:24px;padding:4px 7px;border-radius:7px;font-weight:700;white-space:nowrap}
+#hr-app #employees .employee-card .contract-pill::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+#hr-app #employees .employee-card-footer{grid-area:footer;border-top:1px solid #eee8f4;margin-top:5px;padding:2px 0 0;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;align-self:end}
+#hr-app #employees .employee-card .directory-kind{font-size:12px;line-height:1.4;color:#58496e;font-weight:600;overflow-wrap:anywhere;min-width:0;flex:1}
+#hr-app #employees .employee-card .directory-actions{display:flex;justify-content:flex-end;align-items:center;gap:2px;flex-wrap:nowrap;flex:0 0 auto}
+#hr-app #employees .employee-card .directory-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:44px;border:0;background:transparent;border-radius:8px;padding:5px 6px;color:#592a98;font-size:12px}
+#hr-app #employees .employee-card .directory-actions button:hover,#hr-app #employees .employee-card .directory-actions button:focus-visible{background:#f0e8fb}
+#hr-app #employees .employee-card .directory-actions .employee-delete{color:#ab3148}
+#hr-app #employees .employee-card .directory-actions .employee-delete:hover{background:#fbe8ed}
+#hr-app #employees .card-directory .employee-page{padding:8px 4px;border-top:0;margin-top:4px}
+#hr-app #employees .card-directory .empty{background:#fff;border:1px solid var(--hr-border);border-radius:12px;margin-top:12px}
+#hr-app #employees .employee-card .directory-actions button span{font-size:11px;line-height:1.2}
+#hr-app #editor .profile-photo-avatar,.portal-photo-line .profile-photo-avatar{width:68px;height:68px;flex:0 0 68px;font-size:24px;border-radius:12px}
+#hr-app #editor .profile-actions #photo-profile{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#hr-app #profile .top-account-photo{width:100%;height:100%;border-radius:50%;font-size:inherit;flex:none}
+#hr-app #profile:has(.top-account-photo){padding:0;overflow:hidden}
+.portal-photo-line{display:flex;align-items:center;gap:12px;padding:12px 0 14px;border-bottom:1px solid var(--hr-border);margin-bottom:8px}
+.portal-photo-line>div{min-width:0;overflow-wrap:anywhere}
+.portal-photo-line strong,.portal-photo-line small{display:block;color:#30233d}
+.portal-photo-line small{margin-top:4px;color:var(--hr-muted);font-size:12px}
+#hr-app #editor .photo-editor{display:grid;gap:14px;min-width:0}
+#hr-app #editor .photo-editor-person{display:flex;gap:16px;align-items:center;padding:16px;border:1px solid var(--hr-border);border-radius:12px;background:#faf7fd;min-width:0}
+#hr-app #editor .photo-editor-person .photo-editor-preview{width:104px;height:104px;flex:0 0 104px;border-radius:18px;font-size:34px}
+#hr-app #editor .photo-editor-person>div{min-width:0;overflow-wrap:anywhere}
+#hr-app #editor .photo-editor-person strong,#hr-app #editor .photo-editor-person small{display:block}
+#hr-app #editor .photo-editor-person small{margin-top:5px;color:var(--hr-muted)}
+#hr-app #editor .photo-editor-upload{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:14px;border:1px dashed #cbb4e8;border-radius:12px;align-items:center;color:#592a98}
+#hr-app #editor .photo-editor-upload{position:relative;cursor:pointer}
+#hr-app #editor .photo-editor-upload:focus-within{outline:2px solid #7441bf;outline-offset:2px}
+#hr-app #editor .photo-editor-upload:has(input:disabled){opacity:.6;cursor:default}
+#hr-app #editor .photo-editor-upload input{opacity:0;position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0;cursor:pointer}
+#hr-app #editor .photo-editor-upload small,#hr-app #editor .photo-filename{grid-column:1/-1;display:block;min-width:0;max-width:100%;overflow-wrap:anywhere}
+#hr-app #editor .photo-filename{font-size:13px;color:#312443;background:#f6effb;padding:10px;border-radius:8px;font-weight:600}
+#hr-app #editor .photo-editor-upload small,#hr-app #employee-photo-info{color:var(--hr-muted);font-size:13px;line-height:1.45;margin:0}
+#hr-app #editor .photo-editor-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#hr-app #editor .photo-editor-actions button{min-height:44px}
+#hr-app #editor #employee-photo-remove{color:#ab3148;border-color:#e6c7d0}
+#hr-app #editor .photo-back{justify-self:start;min-height:44px}
+@media(min-width:541px) and (max-width:900px){
+ #hr-app main:has(#employees:not([hidden])) .heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:20px var(--hr-gutter)}
+ #hr-app main:has(#employees:not([hidden])) .heading>.primary{width:auto;white-space:nowrap}
+}
+@media(max-width:540px){
+ #hr-app #employees .card-directory .employee-directory-head{padding:12px 14px 8px}
+ #hr-app #employees .card-directory .employee-directory-head>div:first-child{display:grid;gap:2px}
+ #hr-app #employees .card-directory .employee-directory-head h2{font-size:17px}
+ #hr-app #employees .card-directory .employee-directory-tools button{padding:6px 8px;font-size:12px;gap:4px}
+ #hr-app #employees .card-directory .directory-filter-bar{padding:0 14px 10px}
+ #hr-app #employees .employee-card-grid{gap:10px;margin-top:10px}
+ #hr-app #employees .employee-card{padding:14px 14px 4px;grid-template-columns:58px minmax(0,1fr) auto;gap:4px 10px}
+ #hr-app #employees .employee-card .employee-photo-avatar{width:58px;height:58px;font-size:20px;border-radius:12px}
+ #hr-app #employees .employee-card .directory-identity strong{font-size:15px}
+ #hr-app #employees .card-directory .employee-page{padding:8px 4px}
+ #hr-app #editor .photo-editor-person .photo-editor-preview{width:82px;height:82px;flex-basis:82px}
+}
+@media(max-width:375px){
+ #hr-app #employees .card-directory .employee-directory-tools button span{display:none}
+ #hr-app #employees .card-directory .employee-directory-tools button{min-width:44px;justify-content:center}
+ #hr-app #employees .employee-card{grid-template-columns:52px minmax(0,1fr) auto;padding:12px 12px 4px;gap:4px 8px}
+ #hr-app #employees .employee-card .employee-photo-avatar{width:52px;height:52px;font-size:18px}
+ #hr-app #employees .employee-card .directory-actions button{gap:3px;padding:5px}
+}
+/* HR sign-in: a compact, branded entry screen with no remote assets or new auth requests. */
+body.auth-mode{background:#f3eff8;min-height:100svh;display:grid;place-items:center}
+.login-refined.login-shell{width:min(100% - 48px,1020px);max-width:none;grid-template-columns:minmax(0,44fr) minmax(0,56fr);margin:24px auto;border:1px solid #e4d9f0;border-radius:22px;box-shadow:0 18px 65px rgba(47,24,80,.10);overflow:hidden;align-items:stretch}
+.login-refined .login-brand{background:linear-gradient(150deg,#321957 0%,#4b267d 55%,#6737a5 100%);min-height:595px;padding:36px 34px 30px;display:flex;gap:20px;justify-content:space-between;align-items:stretch;position:relative;overflow:hidden}
+.login-refined .login-brand::after{content:none}
+.login-refined .login-brand .identity{display:flex;align-items:center;gap:12px;text-align:left}
+.login-refined .login-brand .logo{display:flex;flex:0 0 54px;width:54px;height:54px;padding:6px;border-radius:13px;background:#fff;align-items:center;justify-content:center}
+.login-refined .login-brand .logo img{width:42px;height:42px;object-fit:contain}
+.login-refined .login-brand-name{display:grid;gap:3px;min-width:0}
+.login-refined .login-brand-name strong{font-size:25px;line-height:1.05;color:#fff;font-weight:800;letter-spacing:-.02em}
+.login-refined .login-brand-name small{display:block;color:#e5d7f3;font-weight:500;font-size:12px;line-height:1.3}
+.login-refined .login-brand-copy{display:block;margin-top:20px}
+.login-refined .login-brand-copy h2{color:white;font-size:clamp(36px,4.6vw,48px);line-height:1.06;letter-spacing:-.04em;margin:0 0 16px;font-weight:780}
+.login-refined .login-brand-copy p{font-size:15px;color:#eee4fb;line-height:1.55;max-width:310px;margin:0}
+.login-refined .login-brand-art{display:block;width:100%;max-width:390px;margin:auto auto 0;height:auto;aspect-ratio:380/220}
+.login-refined .login-brand-end{display:flex;align-items:center;gap:8px;color:#e6d8f7}
+.login-refined .login-brand-end span{width:18px;height:2px;background:#cfb6f9;border-radius:2px}
+.login-refined .login-brand-end small{display:block;font-size:12px;font-weight:500;letter-spacing:.01em}
+.login-refined .login-form{min-width:0;padding:44px clamp(30px,5vw,64px);display:flex;flex-direction:column;justify-content:center;gap:0}
+.login-refined .login-heading h1{font-size:clamp(28px,3.2vw,36px);line-height:1.14;margin:0;color:#21192f;letter-spacing:-.035em;font-weight:780}
+.login-refined .login-heading p{font-size:14px;line-height:1.5;color:#5f5670;margin:9px 0 25px}
+.login-refined #login-form{display:grid;gap:16px;min-width:0}
+.login-refined #login-form label{font-size:13px;font-weight:700;line-height:1.4;color:#342842;margin:0;min-width:0}
+.login-refined #login-form input{margin:7px 0 0;width:100%;min-width:0;max-width:100%;height:50px;background:#fcfbfe;color:#241a36;border:1px solid #d6c9e6;border-radius:10px;padding:11px 13px;outline-offset:2px;font-size:16px}
+.login-refined #login-form input::placeholder{color:#81748f;font-weight:400;font-size:14px}
+.login-refined #login-form input:focus-visible{outline:2px solid #8251c7;border-color:#8251c7}
+.login-refined #login-form .password-field{align-items:center;min-width:0}
+.login-refined #login-form .password-field input{padding-right:104px}
+.login-refined #toggle-password{top:10px;right:3px;bottom:3px;min-height:44px;min-width:64px;display:inline-flex;align-items:center;justify-content:center;padding:5px 9px;border:0;border-radius:8px;background:transparent;color:#5e2f9c;font-size:13px;font-weight:700}
+.login-refined #toggle-password:hover{background:#efe7f8}
+.login-refined #login-error{margin:0;line-height:1.4;font-size:13px;color:#a52645;overflow-wrap:anywhere}
+.login-refined #login-error:empty{display:none}
+.login-refined #login-error:not(:empty){padding:10px 12px;border-radius:8px;border:1px solid #edc6d0;background:#fdf1f4}
+.login-refined #login-submit{min-height:50px;width:100%;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:750;background:#6535a8;color:white;box-shadow:0 5px 12px rgba(89,45,155,.14);border:1px solid #6535a8;transition:background .15s ease}
+.login-refined #login-submit:not(:disabled):hover{background:#512686}
+.login-refined #login-submit:disabled{opacity:1;background:#7c60a6;border-color:#7c60a6;cursor:wait;color:#fff;box-shadow:none}
+.login-refined #login-submit:disabled::before{content:"";width:15px;height:15px;border:2px solid #fff6;border-top-color:white;border-radius:50%;animation:hr-login-spin .7s linear infinite}
+@keyframes hr-login-spin{to{transform:rotate(360deg)}}
+.login-refined .login-alternative{display:flex;align-items:center;gap:12px;margin:20px 0;color:#776a86;font-size:12px}
+.login-refined .login-alternative::before,.login-refined .login-alternative::after{content:"";height:1px;background:#e7deef;flex:1}
+.login-refined .central-login-link{display:flex;align-items:center;justify-content:center;gap:9px;margin:0;min-height:50px;padding:10px;border:1px solid #d8c9eb;background:#fff;border-radius:10px;color:#5f2c99;text-decoration:none;font-size:14px;font-weight:700;text-align:center}
+.login-refined .central-login-link:hover{background:#f8f3fc;border-color:#b89ad7}
+.login-refined .login-form .login-footnote{padding:0;margin:18px 0 0;border:0;color:#695e77;font-size:12px;line-height:1.5;text-align:center}
+.login-refined:has(#login-form .setup-only:not([hidden])) .login-alternative,.login-refined:has(#login-form .setup-only:not([hidden])) .central-login-link,.login-refined:has(#login-form .setup-only:not([hidden])) .login-footnote{display:none}
+.login-refined #setup-toggle{min-height:44px;align-self:center;margin-top:5px;text-align:center}
+.login-refined .login-form .setup-only.muted{margin:8px 0 0;font-size:12px;line-height:1.5;color:#695e77}
+.login-refined button:focus-visible,.login-refined a:focus-visible{outline:2px solid #8251c7;outline-offset:3px}
+@media(max-width:900px){
+ .login-refined.login-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;min-height:0;align-content:start;width:min(100% - 36px,470px);margin:22px auto;border-radius:18px}
+ .login-refined .login-brand{min-height:0;padding:20px 24px;display:block}
+ .login-refined .login-brand>.login-brand-copy,.login-refined .login-brand>.login-brand-art,.login-refined .login-brand>.login-brand-end{display:none}
+ .login-refined .login-brand .logo{width:48px;height:48px;flex-basis:48px}
+ .login-refined .login-brand .logo img{width:38px;height:38px}
+ .login-refined .login-brand-name strong{font-size:23px}
+ .login-refined .login-form{padding:28px 24px 32px}
+ .login-refined .login-heading h1{font-size:29px}
+ .login-refined .login-heading p{margin:8px 0 23px}
+}
+@media(max-width:375px){
+ .login-refined.login-shell{width:calc(100% - 24px);margin:12px auto}
+ .login-refined .login-brand{padding:17px 18px}
+ .login-refined .login-form{padding:23px 18px 26px}
+ .login-refined #login-form{gap:14px}
+ .login-refined .login-heading h1{font-size:27px}
+}
+@media(prefers-reduced-motion:reduce){.login-refined #login-submit:disabled::before{animation:none}.login-refined #login-submit{transition:none}}
+
 </style>

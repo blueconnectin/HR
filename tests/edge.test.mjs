@@ -19,3 +19,12 @@ test('combined app startup requires a valid session cookie and returns no-store'
  const ok=await handleHR({request:req({action:'appStart'},'__Host-hr_session='+'a'.repeat(64)),env},bridge);
  assert.equal(ok.status,200);assert.equal(ok.headers.get('Cache-Control'),'no-store');assert.equal(calls,1);
 });
+test('profile photo actions require session and only save accepts bounded image payload',async()=>{
+ const payload={action:'employeePhotoSave',base64:'a'.repeat(150000)},cookie='__Host-hr_session='+'a'.repeat(64);let calls=0;
+ const upstream=async(u,o)=>{calls++;assert.equal(JSON.parse(o.body).action,'employeePhotoSave');return Response.json({ok:true,result:{id:'emp',version:1}})};
+ assert.equal((await handleHR({request:req(payload,cookie),env},upstream)).status,200);
+ assert.equal((await handleHR({request:req(payload),env},upstream)).status,401);
+ assert.equal((await handleHR({request:req({...payload,base64:'a'.repeat(200000)},cookie),env},upstream)).status,413);
+ assert.equal((await handleHR({request:req({...payload,action:'employeePhotoRead'},cookie),env},upstream)).status,413);
+ assert.equal(calls,1);
+});
