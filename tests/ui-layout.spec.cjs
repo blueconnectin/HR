@@ -140,3 +140,30 @@ test('empty modules lead to prerequisite forms rather than vague warnings',async
  await expect(page.locator('#payroll')).toContainText('Penetapan per pegawai');
  expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
+
+test('anonymous login is usable while optional setup config is still in flight',async({page})=>{
+ let releaseConfig,configStartedResolve;const configBlocked=new Promise(r=>releaseConfig=r),configStarted=new Promise(r=>configStartedResolve=r);
+ const errors=[],calls=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',async route=>{
+  const req=route.request(),u=new URL(req.url());if(u.hostname!=='hr.test')return route.abort();
+  if(u.pathname==='/api/hr'){
+   const b=JSON.parse(req.postData()||'{}');calls.push(b.action);
+   if(b.action==='appStart')return route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}});
+   if(b.action==='authConfig'){configStartedResolve();await configBlocked;return route.fulfill({json:{setupRequired:true}});}
+   if(b.action==='authLogin')return route.fulfill({json:{user:{role:'ADMIN',name:'Akun Uji',email:'uji@example.invalid'}}});
+   if(b.action==='bootstrap')return route.fulfill({json:core(demo)});
+   return route.fulfill({status:400,json:{error:'HR_API_UNAVAILABLE'}});
+  }
+  const rel=u.pathname==='/'?'index.html':u.pathname.slice(1);
+  if(!/^(index.html|app.js|styles.css|manifest.webmanifest|icons\/[a-zA-Z0-9._-]+)$/.test(rel))return route.fulfill({status:404});
+  const file=path.join(root,rel);return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
+ });
+ try{
+  await page.goto('https://hr.test/',{waitUntil:'domcontentloaded'});await configStarted;
+  await expect(page.locator('#login-submit')).toBeEnabled();await expect(page.locator('#login-submit')).toHaveText('Masuk');
+  await page.locator('#login-form [name=email]').fill('uji@example.invalid');await page.locator('#login-password').fill('fixture-only-password');
+  await page.locator('#login-submit').click();await expect(page.locator('#hr-app')).toBeVisible();
+  releaseConfig();await expect(page.locator('#login-view')).toBeHidden();
+  expect(calls).toEqual(['appStart','authConfig','authLogin','bootstrap']);expect(errors).toEqual([]);
+ }finally{releaseConfig();}
+});
