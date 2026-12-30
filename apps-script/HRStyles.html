@@ -342,4 +342,17 @@ aside nav a:hover{background:#f7f4fb}
 @media(max-width:1000px){.ops-leave-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){#attendance .ops-summary,#leave .ops-summary{gap:6px}.ops-week-panel,.ops-calendar-panel{padding:12px}.ops-period-heading{align-items:flex-start}.ops-period-nav{gap:5px}.ops-cal-day{min-height:40px}.ops-calendar{border-spacing:3px}}
 @media(max-width:440px){#attendance .ops-metric,#leave .ops-metric{padding:10px 8px;gap:4px}#attendance .ops-metric small,#leave .ops-metric small{font-size:10px}#attendance .ops-metric strong,#leave .ops-metric strong{font-size:21px}.ops-period-heading h3{font-size:14px}.ops-period-nav strong{font-size:11px}.ops-calendar-panel{padding:9px}.ops-calendar{border-spacing:2px}.ops-cal-day{min-height:36px}.ops-cal-counts{gap:1px}}
+
+/* Narrow directory controls: never force filters or names into overflow. */
+@media(max-width:600px){
+ .employee-filters .employee-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+ .employee-filters .employee-toolbar #search,.employee-filters .employee-toolbar button{grid-column:1/-1;width:100%;min-width:0}
+ .employee-filters .employee-toolbar select{width:100%;min-width:0;max-width:100%;font-size:14px;padding:8px}
+ .employee-filters .employee-toolbar select:only-of-type{grid-column:1/-1}
+ .employee-directory .employee-mobile-row{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ .employee-directory .employee-mobile-row>div:first-child,.employee-directory .employee-mobile-row .person>span:last-child{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .employee-directory .employee-mobile-row .person button{max-width:100%;overflow-wrap:anywhere}
+ .employee-directory .employee-mobile-row .employee-actions{justify-content:flex-start;min-width:0;flex-wrap:wrap}
+}
+
 </style>
