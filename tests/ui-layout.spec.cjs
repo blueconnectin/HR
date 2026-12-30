@@ -36,7 +36,7 @@ async function snap(page,info,name){await page.evaluate(async()=>{await document
 async function go(page,view,nav='nav'){await page.locator(nav+' a[href="#'+view+'"]:visible').first().click();await expect(page.locator('#'+view)).toBeVisible();}
 for(const width of [360,430,768,1366])test('admin modules remain themed, responsive and clickable '+width,async({page},info)=>{
  await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,'ADMIN');
- await expect(page.locator('#overview .stats')).toBeVisible();await expect(page.locator('#overview .home-metric').nth(1)).toContainText('2');await expect(page.locator('#overview .home-ratio')).toHaveText('100%');await expect(page.locator('#overview .insight-composition')).toContainText('Operasional');await expect(page.locator('#overview .home-division-legend strong')).toHaveText('2');expect(calls).not.toContain('dashboardRead');expect(calls).not.toContain('attendanceRead');expect(calls).toEqual(['appStart']);await expect(page.locator('#overview .home-metric').nth(2)).toContainText('—');await expect(page.locator('#overview .home-metric').nth(3)).toContainText('—');await expect(page.locator('#overview .stat').first()).toHaveCSS('border-top-color','rgb(233, 224, 243)');await noOverflow(page);
+ await expect(page.locator('#overview .stats')).toBeVisible();await expect(page.locator('#overview .home-metric').nth(1)).toContainText('2');await expect(page.locator('#overview .home-ratio')).toHaveText('100%');await expect(page.locator('#overview .insight-composition')).toContainText('Operasional');await expect(page.locator('#overview .home-division-legend strong')).toHaveText('2');expect(calls).not.toContain('dashboardRead');expect(calls).not.toContain('attendanceRead');expect(calls).toEqual(['appStart']);await expect(page.locator('#overview .home-metric').nth(2)).toContainText('—');await expect(page.locator('#overview .home-metric').nth(3)).toContainText('—');await expect(page.locator('#overview .stat').first()).toHaveCSS('background-color','rgb(107, 56, 179)');await expect(page.locator('#overview .stat').first().locator('strong')).toHaveCSS('color','rgb(255, 255, 255)');await noOverflow(page);
  if(width<=900){await expect(page.locator('#mobile-nav')).toBeVisible();await expect(page.locator('#desktop-nav')).toBeHidden();await expect(page.locator('#mobile-nav a')).toHaveCount(4);}else{await expect(page.locator('#desktop-nav')).toBeVisible();await expect(page.locator('#desktop-nav .nav-group-label')).toHaveText(['Ringkasan','Kepegawaian','Operasional','Pengaturan']);await expect(page.locator('#desktop-nav a[href="#organization"]')).toBeVisible();}
  await snap(page,info,'beranda');await go(page,'employees');await expect(page.locator('#employees')).toContainText('Monitoring kontrak');expect(calls.filter(x=>x==='bootstrap')).toHaveLength(1);await noOverflow(page);await snap(page,info,'pegawai');
  await go(page,'documents');await expect(page.locator('#documents .panel').first()).toBeVisible();await noOverflow(page);await snap(page,info,'dokumen');
@@ -212,4 +212,44 @@ for(const width of [360,1366])test('attendance week, leave calendar and payroll 
  await expect(page.locator('#payruns .ops-pay-meter').nth(0)).toHaveAttribute('max','150000000');await expect(page.locator('#payruns .ops-pay-meter').nth(1)).toHaveAttribute('value','5000000');await expect(page.locator('#payruns .ops-pay-meter').nth(2)).toHaveAttribute('value','145000000');
  await expect(page.locator('#payruns [data-payrun-action="detail"]')).toBeVisible();await noOverflow(page);await snap(page,info,'operations-payroll');
  expect(calls.filter(a=>!['appStart','attendanceRead','leaveRead','payrunRead','bootstrap'].includes(a))).toEqual([]);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+test('BCI standard: filter recovery, keyboard context, touch size and reduced motion',async({page},info)=>{
+ await page.setViewportSize({width:360,height:900});await page.emulateMedia({reducedMotion:'reduce'});const {errors,calls,unexpected}=await mount(page,'ADMIN');
+ await go(page,'employees');await expect(page.locator('#employees .employee-directory-head')).toContainText('2 tercatat');
+ await page.locator('#search').fill('tidak-ada-pegawai-ini');await expect(page.locator('#employees .employee-directory [role="status"]')).toContainText('Tidak ada pegawai yang sesuai pencarian.');
+ await expect(page.locator('#employee-reset')).toBeVisible();await noOverflow(page);await snap(page,info,'filter-kosong');
+ await page.locator('#employee-reset').click();await expect(page.locator('#search')).toHaveValue('');await expect(page.locator('#search')).toBeFocused();await expect(page.locator('#employee-reset')).toHaveCount(0);
+ await page.locator('#employee-status').selectOption('Nonaktif');await expect(page.locator('#employee-status')).toBeFocused();await page.locator('#employee-reset').click();
+ for(const selector of ['#profile','#employee-export','#employees [data-edit-employee]:visible','#employees [data-archive-employee]:visible']){
+  expect((await page.locator(selector).first().boundingBox()).height,selector).toBeGreaterThanOrEqual(44);
+ }
+ await expect(page.locator('#employee-export')).toHaveCSS('transition-duration','0s');
+ await page.locator('#employees [data-edit="emp1"]:visible').first().click();await expect(page.getByRole('dialog')).toHaveAccessibleName('Profil pegawai');await page.locator('#close').click();
+ await go(page,'masters');await page.locator('#masters a[href="#attendance"]').click();await expect(page.locator('#attendance .ops-period-nav button').first()).toBeVisible();
+ expect((await page.locator('#attendance .ops-period-nav button').first().boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await noOverflow(page);expect(errors).toEqual([]);expect(unexpected).toEqual([]);expect(calls).not.toContain('saveEmployee');
+});
+
+for(const width of [360,1366])test('premium violet hierarchy retains real metrics, readable contrast and existing workflow '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,'ADMIN');
+ await expect(page.locator('#title')).toHaveCSS('color','rgb(253, 250, 255)');
+ await expect(page.locator('#overview .home-metric').first()).toHaveCSS('background-color','rgb(107, 56, 179)');
+ await expect(page.locator('#overview .home-metric').nth(2).locator('strong')).toHaveText('—');
+ const sizes=await page.locator('#overview .home-metric strong').evaluateAll(nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)));
+ expect(sizes[0]).toBeGreaterThan(sizes[2]);expect(sizes[1]).toBeGreaterThan(sizes[3]);
+ await expect(page.locator('#overview .home-priorities')).toHaveCSS('background-color','rgb(255, 255, 255)');
+ const contrast=await page.locator('#overview .home-metric').first().evaluate(el=>{
+  const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number),lum=s=>rgb(s).map(n=>n/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+  const background=lum(getComputedStyle(el).backgroundColor),foreground=lum(getComputedStyle(el.querySelector('small')).color);return (Math.max(background,foreground)+.05)/(Math.min(background,foreground)+.05);
+ });
+ expect(contrast).toBeGreaterThanOrEqual(4.5);await noOverflow(page);await page.screenshot({path:info.outputPath('premium-beranda.png'),animations:'disabled'});
+ await go(page,'employees');await expect(page.locator('#employees .employee-directory-head')).toContainText('2 tercatat');await noOverflow(page);await page.screenshot({path:info.outputPath('premium-pegawai.png'),animations:'disabled'});
+ await page.locator('#employees [data-edit="emp1"]:visible').first().click();await expect(page.getByRole('dialog')).toHaveAccessibleName('Profil pegawai');
+ await expect(page.locator('#editor .profile-heading h3')).toHaveCSS('color','rgb(255, 255, 255)');await expect(page.locator('#profile-panel-main')).toContainText('UJI-001');await noOverflow(page);
+ expect(await page.locator('#editor').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'profile dialog must not overflow horizontally').toBe(true);
+ const actions=page.locator('#editor .profile-actions button');expect(await actions.count()).toBeGreaterThanOrEqual(2);
+ for(const action of await actions.all())expect(await action.evaluate(button=>{const r=button.getBoundingClientRect(),d=button.closest('dialog').getBoundingClientRect();return r.right<=d.right&&r.left>=d.left;}),'every profile action must remain inside dialog').toBe(true);
+ await page.screenshot({path:info.outputPath('premium-profil.png'),animations:'disabled'});
+ await page.locator('#close').click();expect(calls.filter(x=>x==='bootstrap')).toHaveLength(1);expect(calls).not.toContain('saveEmployee');expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
