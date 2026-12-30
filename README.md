@@ -141,3 +141,15 @@ Tahap ini belum mencatat realisasi pekerjaan/pelanggan, menerbitkan slip, menjad
 - Menu Master Data → Pertukaran Data Manual (Admin): unduh templat CSV UTF-8, isi data aktual dari sumber yang diperiksa, impor berkas atau tempel CSV, validasi/pratinjau, lalu simpan dengan rujukan batch. Kolom operasional: `nip,installations,customers,reference`. Kolom Finance: `nip,net,reference`. Header harus tepat; pemisah koma atau titik koma; angka bulat tanpa pemisah ribuan. NIP harus sama persis dengan nomor yang tercatat di HR dan unik, termasuk nol di depan (di spreadsheet format sebagai teks). Maksimal 150 baris data/40 KB per sumber dan bulan; setiap baris wajib memiliki rujukan. Baris tidak valid membatalkan seluruh impor.
 - Impor membuat snapshot revisi append-only dengan aktor, waktu, alasan, dan perlindungan duplikasi. Pratinjau menjadi tidak valid jika data pembanding/versi berubah. Rekonsiliasi operasional membandingkan jumlah instalasi/pelanggan dengan snapshot payroll tercatat; Finance hanya membandingkan nominal bersih final/dirilis. Tampilkan sesuai, berbeda, belum ada pembanding, atau payroll belum diimpor; hasil tidak mengubah payroll atau status bayar. Unduh rekonsiliasi CSV dan data payroll final/dirilis untuk diproses manual; ekspor tidak dikirim ke aplikasi lain dan bukan instruksi pembayaran.
 - Tidak ada koneksi langsung, pengambilan rahasia/data eksternal, perubahan aplikasi Project/Finance, atau akses ke FTTH Project Management System lama. Semua pengujian memakai data sintetis dan tidak membuat akun, transaksi, atau catatan payroll riil.
+
+### Mode HR ringan
+Beranda memakai snapshot awal (`appStart` / `bootstrap` dengan `lite: true`) yang
+tidak membaca lima tab detail/status lama. Monitoring kontrak tersedia di Pegawai,
+monitoring dokumen di Dokumen; snapshot lengkap dimuat sekali saat detail pertama
+diperlukan dan dapat dicoba ulang jika koneksi gagal. Tidak ada perubahan data atau
+hak akses. KPI, dashboard manajemen dan pertukaran manual tersedia di Lainnya →
+Fitur tambahan; simulasi biaya sementara disembunyikan, skema/penetapan gaji dan
+Payroll Aktual tetap tersedia. Konstanta `HR_LIGHT_MODE` dapat dikembalikan ke
+`false` untuk tampilan lengkap. Pengujian mengukur pembacaan tab yang dihindari,
+bukan waktu respons produksi; kecepatan aktual juga bergantung pada jaringan dan
+Apps Script.

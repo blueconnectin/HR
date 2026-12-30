@@ -2,12 +2,13 @@ const {test,expect}=require('@playwright/test');
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../web');
 const demo={employees:[{ID:'emp1',NIP:'UJI-001',NAMA:'Andi Contoh',EMAIL:'andi@example.invalid',DIVISI_ID:'d1',JABATAN_ID:'j1',STATUS_ID:'s1',AKTIF:true,REVISI:1,PROFIL:{}},{ID:'emp2',NIP:'UJI-002',NAMA:'Nama Pegawai Contoh dengan Teks Panjang',DIVISI_ID:'d1',JABATAN_ID:'j1',STATUS_ID:'s1',AKTIF:true,ATASAN_ID:'emp1',REVISI:1,PROFIL:{}}],divisions:[{ID:'d1',NAMA:'Operasional',AKTIF:true}],positions:[{ID:'j1',NAMA:'Teknisi',AKTIF:true}],statuses:[{ID:'s1',NAMA:'Kontrak',AKTIF:true}],contracts:[],documents:[],documentRequirements:[],storageReady:false,relationshipKinds:[{ID:'PKWT',NAMA:'PKWT / Kontrak',AKTIF:true,REVISI:0},{ID:'MITRA',NAMA:'Mitra',AKTIF:true,REVISI:1}]};
+const core=({employees,divisions,positions,relationshipKinds})=>({employees,divisions,positions,relationshipKinds,detailsDeferred:true});
 const month='2026-12',day='2026-12-27';
 const response=(action,body,role)=>{switch(action){
-case'appStart':return {user:{name:'Akun Uji',email:'uji@example.invalid',role},...(['ADMIN','HR'].includes(role)?{bootstrap:demo}:{})};
+case'appStart':return {user:{name:'Akun Uji',email:'uji@example.invalid',role},...(['ADMIN','HR'].includes(role)?{bootstrap:body.lite===true?core(demo):demo}:{})};
 case'authConfig':return {setupRequired:false};
 case'authMe':return {user:{name:'Akun Uji',email:'uji@example.invalid',role}};
-case'bootstrap':return demo;
+case'bootstrap':return body.lite===true?core(demo):demo;
 case'payrollBootstrap':return {initialized:true,schemes:[],references:[],assignments:[]};
 case'attendanceRead':return {shifts:[{ID:'shift1',NAMA:'Shift pagi contoh',MULAI:'08:00',SELESAI:'17:00',TOLERANSI_MENIT:10,AKTIF:true}],records:[]};
 case'leaveRead':return {types:[],records:[],balances:[],year:2026};
@@ -35,11 +36,12 @@ for(const width of [360,430,768,1366])test('admin modules remain themed, respons
  await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,'ADMIN');
  await expect(page.locator('#overview .stats')).toBeVisible();await expect(page.locator('#overview .insight-hero')).toContainText('2 / 2');await expect(page.locator('#overview .insight-ring-label')).toHaveText('100%');await expect(page.locator('#overview .insight-composition')).toContainText('Operasional');await expect(page.locator('#overview .insight-composition meter')).toHaveAttribute('value','2');expect(calls).not.toContain('dashboardRead');expect(calls).not.toContain('attendanceRead');expect(calls).toEqual(['appStart']);await expect(page.locator('#overview .stat').first()).toHaveCSS('border-top-color','rgb(233, 224, 243)');await noOverflow(page);
  if(width<=900){await expect(page.locator('#mobile-nav')).toBeVisible();await expect(page.locator('#desktop-nav')).toBeHidden();await expect(page.locator('#mobile-nav a')).toHaveCount(4);}else{await expect(page.locator('#desktop-nav')).toBeVisible();}
- await snap(page,info,'beranda');await go(page,'employees');await expect(page.locator('#employees .panel')).toBeVisible();await noOverflow(page);await snap(page,info,'pegawai');
+ await snap(page,info,'beranda');await go(page,'employees');await expect(page.locator('#employees')).toContainText('Monitoring kontrak');expect(calls.filter(x=>x==='bootstrap')).toHaveLength(1);await noOverflow(page);await snap(page,info,'pegawai');
  await go(page,'documents');await expect(page.locator('#documents .panel').first()).toBeVisible();await noOverflow(page);await snap(page,info,'dokumen');
- await go(page,'masters');await expect(page.locator('#masters>a.pay-entry')).toHaveCount(8);await noOverflow(page);await snap(page,info,'lainnya');
+ await go(page,'masters');await expect(page.locator('#masters>a.pay-entry')).toHaveCount(5);await expect(page.locator('#masters details summary')).toHaveText('Fitur tambahan');await expect(page.locator('#masters a[href="#kpi"]')).toBeHidden();await noOverflow(page);await snap(page,info,'lainnya');
  for(const [view,heading]of [['organization','Bagan organisasi'],['attendance','Jadwal shift'],['leave','Permohonan cuti, izin & sakit'],['payroll','Penetapan per pegawai'],['payruns','Payroll periode'],['kpi','Periode KPI'],['management','Ringkasan Manajemen'],['exchange','Pertukaran data manual']]){
-  await go(page,'masters');await page.locator('#masters>a[href="#'+view+'"]').click();await expect(page.locator('#'+view)).toBeVisible();await expect(page.locator('#'+view)).toContainText(heading);await noOverflow(page);await expect(page.locator('#'+view+' .panel').first()).toHaveCSS('border-top-color','rgb(233, 224, 243)');
+  await go(page,'masters');if(['kpi','management','exchange'].includes(view))await page.locator('#masters details summary').click();await page.locator('#masters a[href="#'+view+'"]').click();await expect(page.locator('#'+view)).toBeVisible();await expect(page.locator('#'+view)).toContainText(heading);await noOverflow(page);await expect(page.locator('#'+view+' .panel').first()).toHaveCSS('border-top-color','rgb(233, 224, 243)');
+  if(view==='payroll'){await expect(page.locator('#salary-simulation')).toHaveCount(0);await expect(page.locator('#payroll [data-assign]')).toHaveCount(2);}
   if(view==='payruns'){for(const p of await page.locator('#payruns .pay-total strong').evaluateAll(nodes=>nodes.map(n=>{const r=document.createRange();r.selectNodeContents(n);return {text:n.textContent,lines:new Set(Array.from(r.getClientRects()).filter(x=>x.width>0).map(x=>Math.round(x.top))).size,within:n.scrollWidth<=n.clientWidth+1};}))){expect(p.lines,p.text+' should stay one line').toBe(1);expect(p.within).toBe(true);}}
   if(['attendance','leave','payruns','kpi','management','exchange'].includes(view)){const detail=page.locator('#'+view+' .ui-detail').first();await expect(detail).toBeVisible();await expect(detail).not.toHaveAttribute('open','');await detail.locator('summary').click();await expect(detail.locator('p')).toBeVisible();await detail.locator('summary').click();await expect(detail.locator('p')).toBeHidden();}
   if(view==='payruns'||view==='kpi'){const record=page.locator('#'+view+' .ui-record-detail').first();await expect(record).toBeVisible();await expect(record.locator('p')).toBeHidden();await record.locator('summary').click();await expect(record.locator('p')).toContainText('Revisi 1');await record.locator('summary').click();}
@@ -50,7 +52,7 @@ for(const width of [360,430,768,1366])test('admin modules remain themed, respons
 });
 for(const [role,width]of [['EMPLOYEE',430],['FINANCE',430],['MANAGER',430],['HR',430]])test('restricted role nav stays scoped '+role,async({page},info)=>{
  await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,role);
- if(role==='HR'){await expect(page.locator('#overview .stats')).toBeVisible();await go(page,'masters');await expect(page.locator('#masters>a[href="#management"]')).toBeVisible();for(const href of ['payroll','payruns','exchange'])await expect(page.locator('#masters>a[href="#'+href+'"]')).toHaveCount(0);await page.locator('#masters>a[href="#management"]').click();await expect(page.locator('#management .insight-ring-label')).toHaveText('90%');await expect(page.locator('#management .insight-priority[href="#payruns"]')).toHaveCount(0);await expect(page.locator('#management .dash-currency')).toHaveCount(0);}
+ if(role==='HR'){await expect(page.locator('#overview .stats')).toBeVisible();await go(page,'masters');await page.locator('#masters details summary').click();await expect(page.locator('#masters a[href="#management"]')).toBeVisible();for(const href of ['payroll','payruns','exchange'])await expect(page.locator('#masters a[href="#'+href+'"]')).toHaveCount(0);await page.locator('#masters a[href="#management"]').click();await expect(page.locator('#management .insight-ring-label')).toHaveText('90%');await expect(page.locator('#management .insight-priority[href="#payruns"]')).toHaveCount(0);await expect(page.locator('#management .dash-currency')).toHaveCount(0);}
  else{await expect(page.locator('#portal')).toContainText('Profil saya');await expect(page.locator('#mobile-nav a[href="#employees"]')).toHaveCount(0);await expect(page.locator('#mobile-nav a')).toHaveCount(role==='EMPLOYEE'?1:2);if(role==='FINANCE'){await go(page,'payruns');await expect(page.locator('#payruns')).toContainText('Payroll periode');await expect(page.locator('#payrun-add')).toHaveCount(0);}if(role==='MANAGER'){await go(page,'kpi');await expect(page.locator('#kpi')).toContainText('Evaluasi pegawai');await expect(page.locator('#kpi-add-period')).toHaveCount(0);}expect(calls).not.toContain('bootstrap');expect(calls).not.toContain('dashboardRead');await expect(page.locator('#management .insight-grid')).toHaveCount(0);}
  await noOverflow(page);await snap(page,info,role.toLowerCase());expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
@@ -61,7 +63,7 @@ test('empty dashboard data stays honest, scoped and responsive',async({page},inf
  const {errors,calls,unexpected}=await mount(page,'HR',{appStart:d=>({...d,bootstrap:{...d.bootstrap,employees:[],divisions:[]}}),dashboardRead:d=>({...d,headcount:emptyHead,attendance:emptyAttendance})});
  await expect(page.locator('#overview .insight-ring-label')).toHaveText('—');await expect(page.locator('#overview .insight-hero')).toContainText('Belum ada pegawai tercatat.');
  await expect(page.locator('#overview .insight-composition')).toContainText('Belum ada data tercatat.');await noOverflow(page);
- await page.locator('#overview .insight-management-link').click();await expect(page.locator('#management .insight-ring-label')).toHaveText('—');await expect(page.locator('#management .insight-hero')).toContainText('Belum ada jadwal tercatat pada bulan ini.');
+ await go(page,'masters');await page.locator('#masters details summary').click();await page.locator('#masters a[href="#management"]').click();await expect(page.locator('#management .insight-ring-label')).toHaveText('—');await expect(page.locator('#management .insight-hero')).toContainText('Belum ada jadwal tercatat pada bulan ini.');
  await expect(page.locator('#management .insight-hero')).toContainText('Bukan persentase kehadiran');await expect(page.locator('#management .dash-currency')).toHaveCount(0);await noOverflow(page);await snap(page,info,'empty-management');
  expect(calls.filter(x=>x==='dashboardRead')).toHaveLength(1);expect(calls).not.toContain('attendanceRead');expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
@@ -81,4 +83,20 @@ test('employee actions and master types are visible, archive view can be opened'
  await page.locator('#toggle-archive').click();await expect(page.locator('#employees')).toContainText('Arsip pegawai');await expect(page.locator('#employees')).toContainText('Tidak ada pegawai di arsip');
  await page.locator('#toggle-archive').click();await expect(page.locator('#employees [data-archive-employee]:visible')).toHaveCount(2);
  await go(page,'masters');await expect(page.locator('#masters')).toContainText('Jenis Hubungan Kerja');await expect(page.locator('#masters')).toContainText('Mitra');await expect(page.locator('#masters [data-master="relationshipKinds"]')).toHaveCount(3);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+test('light landing stays usable and a failed detail load does not present empty data as fact',async({page})=>{
+ await page.setViewportSize({width:430,height:900});
+ let failed=false;
+ const {errors,calls,unexpected}=await mount(page,'ADMIN',{bootstrap:d=>{if(!failed){failed=true;return {error:'HR_API_UNAVAILABLE'};}return d;}});
+ await expect(page.locator('#overview .insight-hero')).toContainText('2 / 2');expect(calls).toEqual(['appStart']);
+ await go(page,'documents');
+ await expect(page.locator('#detail-retry')).toBeVisible();
+ await expect(page.locator('#documents')).not.toContainText('Belum ada dokumen pegawai');
+ await expect(page.locator('#add')).toBeHidden();
+ await page.locator('#detail-retry').click();
+ await expect(page.locator('#documents')).toContainText('Monitoring dokumen');
+ await expect(page.locator('#add')).toBeVisible();
+ expect(calls.filter(a=>a==='bootstrap')).toHaveLength(2);
+ expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
