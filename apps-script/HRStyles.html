@@ -203,4 +203,17 @@ dl.profile-view dd,.profile-view dd{font-size:14px;margin:5px 0 0;white-space:pr
 /* Compact, theme-matched employee actions; no icon-only destructive buttons. */
 .employee-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.employee-actions button{white-space:nowrap;font-size:12px;padding:6px 10px}.employee-actions .employee-delete{color:#a52c45;border-color:#e7c6ce}.employee-mobile-row>div:first-child{min-width:0;flex:1}.employee-mobile-row .pill{margin-top:5px}.employee-mobile-row{align-items:center;gap:8px}
 @media(max-width:520px){.employee-mobile-row{align-items:flex-start;flex-wrap:wrap}.employee-mobile-row .employee-actions{flex-shrink:0}}
+
+/* HR readiness: concise, actionable onboarding without eager data queries. */
+.setup-intro{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:14px;background:linear-gradient(115deg,#f9f5ff,#fff 62%);padding:18px;min-width:0}
+.setup-intro h2{margin:4px 0 6px;font-size:20px}.setup-intro p,.setup-inline p,.setup-confirm p{margin:0;color:var(--hr-muted);font-size:13px;line-height:1.5}
+.setup-icon{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;background:#eee4fc;color:var(--hr-violet)}.setup-icon svg{width:25px;height:25px}
+.setup-tag{font-size:11px;font-weight:650;color:var(--hr-violet)}.setup-tag.ready{color:#23764e}
+.setup-link{color:var(--hr-violet);font-weight:650;text-decoration:none;font-size:13px;white-space:nowrap}
+.setup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.setup-step{display:grid;align-content:start;gap:12px;min-width:0}
+.setup-title{display:flex;align-items:center;gap:10px}.setup-title>span{display:grid;place-items:center;background:#eee4fc;color:var(--hr-violet);width:28px;height:28px;border-radius:9px;font-size:13px;font-weight:700}.setup-title h2{margin:0;font-size:16px}
+.setup-confirm{display:grid;gap:14px;justify-items:start}.setup-check{display:flex;align-items:center;gap:9px;font-size:13px}.setup-check input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--hr-violet)}
+.setup-inline{display:flex;align-items:center;gap:10px;border:1px solid #eadff6;background:#faf7fd;padding:12px;border-radius:10px;margin:12px 0}.setup-inline.ready{background:#f4fbf6;border-color:#d8ebdf}.setup-inline-icon{width:32px;height:32px;flex:none;display:grid;place-items:center;color:var(--hr-violet)}.setup-inline.ready .setup-inline-icon{color:#23764e}.setup-inline-icon svg{width:22px;height:22px}.setup-inline strong{font-size:13px}.setup-inline p{font-size:12px}
+#payroll-setup-error{color:#a52c45;margin:0}#payroll-setup-error:empty{display:none}
+@media(max-width:680px){.setup-grid{grid-template-columns:1fr}.setup-intro{grid-template-columns:42px minmax(0,1fr);padding:15px;gap:12px}.setup-icon{width:42px;height:42px}.setup-intro h2{font-size:18px}.setup-link{grid-column:2}.setup-confirm .primary{width:100%}}
 </style>

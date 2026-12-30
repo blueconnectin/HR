@@ -10,6 +10,7 @@ case'authConfig':return {setupRequired:false};
 case'authMe':return {user:{name:'Akun Uji',email:'uji@example.invalid',role}};
 case'bootstrap':return body.lite===true?core(demo):demo;
 case'payrollBootstrap':return {initialized:true,schemes:[],references:[],assignments:[]};
+case'payrollInitialize':return {ok:true};
 case'attendanceRead':return {shifts:[{ID:'shift1',NAMA:'Shift pagi contoh',MULAI:'08:00',SELESAI:'17:00',TOLERANSI_MENIT:10,AKTIF:true}],records:[]};
 case'leaveRead':return {types:[],records:[],balances:[],year:2026};
 case'payrunRead':return {period:body.period||month,total:{gross:150000000,deductions:5000000,net:145000000},records:[{ID:'run1',STATUS:'SUBMITTED',REVISI:1,snapshot:{name:'Pegawai Contoh',net:145000000},CATATAN_TINDAKAN:'Fixture pengujian'}],assignments:[]};
@@ -23,7 +24,7 @@ async function mount(page,role,override={}){
  const errors=[],calls=[],unexpected=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());if(u.hostname!=='hr.test')return route.abort();
-  if(u.pathname==='/api/hr'){const b=JSON.parse(req.postData()||'{}');calls.push(b.action);try{return route.fulfill({json:override[b.action]?override[b.action](response(b.action,b,role)):response(b.action,b,role)});}catch(e){unexpected.push(e.message);return route.fulfill({status:400,json:{error:'HR_API_UNAVAILABLE'}});}}
+  if(u.pathname==='/api/hr'){const b=JSON.parse(req.postData()||'{}');calls.push(b.action);try{return route.fulfill({json:override[b.action]?override[b.action](response(b.action,b,role),b):response(b.action,b,role)});}catch(e){unexpected.push(e.message);return route.fulfill({status:400,json:{error:'HR_API_UNAVAILABLE'}});}}
   const rel=u.pathname==='/'?'index.html':u.pathname.slice(1);if(!/^(index.html|app.js|styles.css|manifest.webmanifest|icons\/[a-zA-Z0-9._-]+)$/.test(rel))return route.fulfill({status:404});
   const file=path.join(root,rel);return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
  });
@@ -98,5 +99,44 @@ test('light landing stays usable and a failed detail load does not present empty
  await expect(page.locator('#documents')).toContainText('Monitoring dokumen');
  await expect(page.locator('#add')).toBeVisible();
  expect(calls.filter(a=>a==='bootstrap')).toHaveLength(2);
+ expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+test('first-time payroll setup is direct, explicit and role-scoped; no automatic salary assignment',async({page},info)=>{
+ await page.setViewportSize({width:430,height:900});
+ let initialized=false,received;
+ const {errors,calls,unexpected}=await mount(page,'ADMIN',{
+ payrollBootstrap:r=>({...r,initialized}),
+ payrollInitialize:(r,b)=>{received=b.config;initialized=true;return r;}
+ });
+ await go(page,'masters');await page.locator('#masters a[href="#payroll"]').click();
+ await expect(page.locator('#payroll-setup-form')).toBeVisible();
+ await expect(page.locator('#payroll-setup-form [name="fixedBase"]')).toHaveValue('');
+ expect(calls).not.toContain('payrollInitialize');
+ await noOverflow(page);await snap(page,info,'pengaturan-penghasilan');
+ for(const [key,value] of Object.entries({fixedBase:'2000000',variableBase:'1400000',teamRate:'3',salesRate:'5000'}))await page.locator('#payroll-setup-form [name="'+key+'"]').fill(value);
+ await page.locator('[name="confirmed"]').check();await page.locator('#save-payroll-setup').click();
+ await expect(page.locator('#payroll-setup-error')).toContainText('dibagi rata');
+ expect(calls).not.toContain('payrollInitialize');
+ await page.locator('[name="teamRate"]').fill('20000');await page.locator('#save-payroll-setup').click();
+ await expect(page.locator('#payroll')).toContainText('Penetapan per pegawai');
+ expect(calls.filter(x=>x==='payrollInitialize')).toHaveLength(1);
+ expect(received.schemes[1].TARIF_TIM).toBe(20000);
+ expect(received.references).toEqual([]);expect(calls).not.toContain('payrollAssign');
+ expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+test('empty modules lead to prerequisite forms rather than vague warnings',async({page})=>{
+ await page.setViewportSize({width:430,height:900});
+ const {errors,unexpected}=await mount(page,'ADMIN',{attendanceRead:r=>({...r,shifts:[]}),leaveRead:r=>({...r,types:[]}),bootstrap:r=>({...r,storageReady:true})});
+ await go(page,'documents');await expect(page.locator('#documents')).toContainText('Penyimpanan terhubung');
+ await go(page,'masters');await page.locator('#masters a[href="#attendance"]').click();
+ await expect(page.locator('#attendance-add')).toHaveText('Siapkan shift');await page.locator('#attendance-add').click();
+ await expect(page.locator('#form-title')).toHaveText('Tambah shift');await page.locator('#close').click();
+ await go(page,'masters');await page.locator('#masters a[href="#leave"]').click();
+ await expect(page.locator('#leave-add')).toHaveText('Siapkan jenis cuti');await page.locator('#leave-add').click();
+ await expect(page.locator('#form-title')).toHaveText('Tambah jenis cuti / izin');await page.locator('#close').click();
+ await go(page,'masters');await page.locator('#masters a[href="#payruns"]').click();
+ await expect(page.locator('#payrun-add')).toHaveText('Atur penghasilan');await page.locator('#payrun-add').click();
+ await expect(page.locator('#payroll')).toContainText('Penetapan per pegawai');
  expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
