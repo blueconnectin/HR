@@ -34,3 +34,17 @@ test('role guard never renders payroll highlights to HR or management dashboard 
   else assert.equal(html,'');
  }
 });
+test('light dashboard renders no invented deferred counts and uses actual division segments',()=>{
+ const {ctx}=fixture('ADMIN');
+ ctx.data={detailsDeferred:true,employees:[{ID:'e1',AKTIF:true,DIVISI_ID:'a'},{ID:'e2',AKTIF:true,DIVISI_ID:'b'},{ID:'e3',AKTIF:false,DIVISI_ID:'a'},{ID:'e4',AKTIF:true,DIVISI_ID:'a',DIARSIPKAN_PADA:'2026-12-01'}],divisions:[{ID:'a',NAMA:'Teknik'},{ID:'b',NAMA:'HR'}]};
+ ctx.contracts=()=>{throw Error('unneeded fetch');};
+ const html=ctx.overviewLite();
+ assert.match(html,/Kontrak segera berakhir<\/small><strong>—<\/strong>/);
+ assert.match(html,/Dokumen perlu ditinjau<\/small><strong>—<\/strong>/);
+ assert.match(html,/66,7%/);
+ assert.equal((html.match(/stroke-dasharray="50.0000 100"/g)||[]).length,2);
+ assert.match(html,/Teknik/);
+ assert.match(html,/href="#payruns"/);
+ const restricted=fixture('HR').ctx;restricted.data=ctx.data;
+ assert.doesNotMatch(restricted.overviewLite(),/href="#payruns"/);
+});
