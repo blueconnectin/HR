@@ -51,6 +51,15 @@ Data tambahan disimpan di HR_Profil. HR_Kontrak ditambah kolom MULAI_PADA di akh
 
 Validasi tipe berkas memeriksa isi awal (PDF/JPEG/PNG), bukan hanya ekstensi. Folder dan berkas harus privat sebelum dipakai. Unduhan tidak menerima ID Drive arbitrer dan dibatasi pada dokumen terkelola milik pegawai yang tercatat.
 
+## Kartu pegawai dan foto profil
+
+Daftar pegawai memakai kartu responsif dengan nama, NIP, jabatan, divisi, hubungan kerja, status dan aksi Edit/Hapus. Filter, pencarian, ekspor CSV dan arsip tetap tersedia; foto tidak disertakan dalam CSV.
+
+- ADMIN/HR: buka nama pegawai → **Foto profil** untuk menambah, mengganti, atau menghapus foto. Akun portal terbatas hanya dapat melihat foto pegawai sendiri berdasarkan akun yang terhubung.
+- Foto JPG/PNG/WebP dari perangkat dipotong persegi dan dikompres menjadi JPEG 320×320 di browser. Backend memvalidasi media (maksimal 128 KiB), versi, sesi, hak akses, serta privasi folder dan berkas. Foto dikirim lewat API terautentikasi dengan no-store; tidak ada URL Drive atau tautan publik.
+- Menggunakan folder penyimpanan dokumen HR privat yang telah dikonfigurasi. Tab metadata `HR_FotoProfil` dibuat saat perubahan pertama, tanpa mengubah data pegawai. Pergantian/penghapusan tidak menghapus file versi lama secara otomatis; file privat lama tidak lagi ditampilkan atau dapat diambil melalui API foto. Jangan mengubah izin folder untuk menampilkan foto.
+- Foto dimuat setelah kartu halaman terlihat (maksimal 10 pegawai per permintaan), hanya disimpan sementara dalam memori sesi, dan fallback ke inisial. Login/beranda tidak menunggu pembacaan foto.
+
 ## Skema penghasilan dan simulasi
 
 Menu Penghasilan khusus ADMIN. Desktop: sidebar; HP: Lainnya → Penghasilan pegawai. Pada penggunaan pertama, isi formulir pengaturan disetujui perusahaan langsung di aplikasi. Nominal tidak diisi otomatis; admin dapat pula memakai impor JSON lama dari menu tambahan. Konfigurasi hanya dikirim melalui sesi admin ke Sheets privat dan divalidasi sebelum perubahan tabel. Tidak ada pegawai yang otomatis ditetapkan gajinya.

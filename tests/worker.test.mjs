@@ -84,3 +84,25 @@ test('authenticated Worker to Apps Script fixture: employee write and retry retu
  assert.equal((await post('portalRead',{year:2026})).body.slips[0].net,1000000);assert.equal((await post('payrunRead',{period:'2026-12'})).response.status,403);assert.equal((await post('dashboardRead',{period:'2026-12'})).response.status,403);assert.equal((await post('exchangeExport',{period:'2026-12'})).response.status,403);
  cookie='';assert.equal((await post('leaveRead',{year:2026})).response.status,401);assert.equal((await post('leaveDecision',decision)).response.status,401);assert.equal((await post('attendanceRead',{from:'2026-12-01',to:'2026-12-31'})).response.status,401);assert.equal((await post('bootstrap')).response.status,401);assert.equal((await post('saveDocumentRequirement',{NAMA:'Denied'})).response.status,401);
 });
+
+test('authenticated Worker to Apps Script fixture: private profile photo lifecycle and own account scope',async()=>{
+ const {fixture}=await import('./fixture.cjs'),f=fixture(),env={HR_APPS_SCRIPT_URL:'https://script.google.com/macros/s/fixture/exec'};
+ const bridge=async(url,opts)=>new Response(f.c.doPost({postData:{contents:opts.body}}).text,{headers:{'Content-Type':'application/json'}});
+ let cookie='';
+ const post=async(action,fields={})=>{const response=await handleHRWorker(new Request(origin+'/api/hr',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify({action,...fields})}),env,bridge);return {response,body:await response.json()};};
+ f.c.prepareHRAdminSetup();const code=f.logs.at(-1).split(': ').at(-1),password=crypto.randomUUID();await post('authSetup',{record:{code,email:'admin@example.test',name:'Admin Test',password}});
+ const login=async(email,password)=>{const result=await post('authLogin',{record:{email,password}});assert.equal(result.response.status,200);cookie=result.response.headers.get('Set-Cookie').split(';')[0];};
+ await login('admin@example.test',password);
+ for(const [kind,NAMA] of [['divisions','Operasional'],['positions','Teknisi'],['statuses','Kontrak']])assert.equal((await post('saveMaster',{kind,NAMA})).response.status,200);
+ const boot=(await post('bootstrap')).body;assert.equal(boot.profilePhotoEnabled,true);
+ const create=NAMA=>post('saveEmployee',{NAMA,DIVISI_ID:boot.divisions[0].ID,JABATAN_ID:boot.positions[0].ID,STATUS_ID:boot.statuses[0].ID,TANGGAL_MASUK:'2026-01-01',requestId:crypto.randomUUID()});
+ const one=(await create('Pegawai Uji Foto')).body.id,other=(await create('Pegawai Uji Lain')).body.id;assert(one&&other);
+ f.c.setupHRDocumentStorage();
+ const png=fs.readFileSync(new URL('./fixtures/profile-demo-1.png',import.meta.url)).toString('base64'),upload={ID:one,expectedVersion:0,requestId:crypto.randomUUID(),mime:'image/png',base64:png};
+ assert.equal((await post('employeePhotoSave',upload)).response.status,200);assert.equal((await post('employeePhotoSave',upload)).body.version,1);
+ const photos=await post('employeePhotoRead',{ids:[one,other]});assert.equal(photos.response.headers.get('Cache-Control'),'no-store');assert.deepEqual(photos.body.photos,[{id:one,version:1,base64:png,mime:'image/png'},{id:other,version:0}]);assert(!JSON.stringify(photos.body).includes('DRIVE_FILE_ID'));
+ const staffPassword=crypto.randomUUID();assert.equal((await post('authCreateUser',{record:{name:'Portal Staff Uji',email:'staff@example.test',role:'EMPLOYEE',employeeId:one,password:staffPassword}})).response.status,200);
+ await login('staff@example.test',staffPassword);assert.equal((await post('portalRead',{year:2026})).body.profilePhotoEnabled,true);assert.equal((await post('employeePhotoRead',{own:true})).body.photos[0].base64,png);assert.equal((await post('employeePhotoRead',{ids:[other]})).response.status,403);assert.equal((await post('employeePhotoSave',upload)).response.status,403);
+ await login('admin@example.test',password);assert.equal((await post('employeePhotoRemove',{ID:one,expectedVersion:1,requestId:crypto.randomUUID()})).body.version,2);assert.deepEqual((await post('employeePhotoRead',{ids:[one]})).body.photos,[{id:one,version:2}]);
+ cookie='';assert.equal((await post('employeePhotoRead',{ids:[one]})).response.status,401);
+});

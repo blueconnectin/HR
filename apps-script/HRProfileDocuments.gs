@@ -89,3 +89,86 @@ function hrManagedUpload_(p,actor){
 function hrDownloadDocument_(p){
  const upload=hrRows_('HR_Unggahan').find(r=>r.ID===p.ID&&r.STATUS==='SIAP');if(!upload||!hrRows_('HR_Dokumen').some(d=>d.ID===p.ID&&d.DRIVE_FILE_ID===upload.DRIVE_FILE_ID))throw Error('DOKUMEN_TIDAK_DITEMUKAN');const folder=hrPrivateFolder_();let file;try{file=DriveApp.getFileById(upload.DRIVE_FILE_ID);}catch{throw Error('BERKAS_HR_TIDAK_TERSEDIA');}const parents=file.getParents();let inFolder=false;while(parents.hasNext())if(parents.next().getId()===folder.getId())inFolder=true;if(!inFolder||file.isTrashed())throw Error('BERKAS_HR_TIDAK_TERSEDIA');if(file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getEditors().length||file.getViewers().length)throw Error('BERKAS_HR_HARUS_PRIVAT');if(file.getSize()>HR_UPLOAD_MAX_BYTES_)throw Error('BERKAS_MAKSIMAL_DUA_MB');const bytes=file.getBlob().getBytes();hrDocumentBytes_(Utilities.base64Encode(bytes),upload.MIME_TYPE);return {base64:Utilities.base64Encode(bytes),mime:upload.MIME_TYPE,name:upload.NAMA_FILE};
 }
+
+// Employee photos are separate from document history and private Drive IDs are
+// never returned. One append-only revision per successful change, permitting
+// optimistic concurrency and idempotent retries without replacing employee data.
+const HR_PHOTO_HEADERS_=['ID','PEGAWAI_ID','VERSI','REQUEST_ID','FINGERPRINT','DRIVE_FILE_ID','MIME_TYPE','AKTOR','DIUBAH_PADA'];
+const HR_PHOTO_MAX_BYTES_=128*1024;
+function hrPhotoId_(id){if(typeof id!=='string'||!/^[\w-]{1,80}$/.test(id))throw Error('ID_TIDAK_VALID');return id;}
+function hrPhotoBytes_(encoded,mime){
+ if(typeof encoded!=='string'||!encoded.length||encoded.length>Math.ceil(HR_PHOTO_MAX_BYTES_/3)*4||!(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/).test(encoded))throw Error('FOTO_TIDAK_VALID');
+ const bytes=Utilities.base64Decode(encoded),len=bytes.length,b=i=>(bytes[i]+256)%256,m=(at,seq)=>seq.every((v,i)=>b(at+i)===v),ascii=(at,s)=>m(at,[...s].map(x=>x.charCodeAt(0)));
+ if(len>HR_PHOTO_MAX_BYTES_)throw Error('FOTO_MAKSIMAL');
+ // Canonical payload, recognized image container headers and terminating marker.
+ if(len<16||Utilities.base64Encode(bytes)!==encoded)throw Error('FOTO_TIDAK_VALID');
+ let jpg=mime==='image/jpeg'&&m(0,[255,216,255])&&m(len-2,[255,217]);
+ if(jpg){let at=2,frame=false,scan=false;while(at+3<len-2){if(b(at++)!==255)break;while(b(at)===255&&at<len-2)at++;const marker=b(at++),n=b(at)*256+b(at+1);if(n<2||at+n>len-2)break;
+  if([192,193,194].includes(marker)&&n>=8){const height=b(at+3)*256+b(at+4),width=b(at+5)*256+b(at+6);frame=width>0&&height>0&&width<=2048&&height<=2048;}
+  if(marker===218){scan=at+n<len-2;break;}at+=n;
+ }jpg=frame&&scan;}
+ const pngNum=at=>b(at)*16777216+b(at+1)*65536+b(at+2)*256+b(at+3),pngSize=pngNum(16)>0&&pngNum(16)<=2048&&pngNum(20)>0&&pngNum(20)<=2048;
+ const png=mime==='image/png'&&len>=45&&m(0,[137,80,78,71,13,10,26,10,0,0,0,13])&&ascii(12,'IHDR')&&pngSize&&m(len-12,[0,0,0,0,73,69,78,68,174,66,96,130]);
+ let webp=mime==='image/webp'&&len>=30&&ascii(0,'RIFF')&&ascii(8,'WEBP')&&(b(4)+b(5)*256+b(6)*65536+b(7)*16777216===len-8);
+ if(webp){let width=0,height=0,frame=false;for(let at=12;at+8<=len;){const n=b(at+4)+b(at+5)*256+b(at+6)*65536+b(at+7)*16777216,start=at+8,end=start+n;if(end>len){width=height=0;break;}
+  if(ascii(at,'VP8X')&&n===10){if(b(start)&2){width=height=0;break;}width=1+b(start+4)+b(start+5)*256+b(start+6)*65536;height=1+b(start+7)+b(start+8)*256+b(start+9)*65536;}
+  if(ascii(at,'VP8 ')&&n>=10&&m(start+3,[157,1,42])){frame=true;if(!width){width=(b(start+6)+b(start+7)*256)&16383;height=(b(start+8)+b(start+9)*256)&16383;}}
+  if(ascii(at,'VP8L')&&n>=5&&b(start)===47){frame=true;if(!width){width=1+b(start+1)+(b(start+2)&63)*256;height=1+(b(start+2)>>6)+b(start+3)*4+(b(start+4)&15)*1024;}}
+  at=end+(n%2);
+ }webp=frame&&width>0&&height>0&&width<=2048&&height<=2048;}
+ if(!jpg&&!png&&!webp)throw Error('FOTO_TIDAK_VALID');return bytes;
+}
+function hrPhotoDigest_(bytes){return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes));}
+function hrPhotoPrivateFile_(file,folder){
+ if(file.isTrashed())throw Error('BERKAS_HR_TIDAK_TERSEDIA');
+ const parents=file.getParents();let count=0,match=false;while(parents.hasNext()){count++;if(parents.next().getId()===folder.getId())match=true;}
+ if(!match||count!==1||file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getEditors().length||file.getViewers().length)throw Error('BERKAS_HR_HARUS_PRIVAT');
+ if(file.getSize()>HR_PHOTO_MAX_BYTES_)throw Error('FOTO_MAKSIMAL');
+}
+function hrPhotoLatest_(rows){const latest=new Map();for(const r of rows){const prior=latest.get(r.PEGAWAI_ID);if(!prior||Number(r.VERSI)>Number(prior.VERSI))latest.set(r.PEGAWAI_ID,r);}return latest;}
+function hrPhotoDispatch_(p,who){
+ const lock=LockService.getScriptLock();lock.waitLock(30000);
+ try{
+  hrTxnRecover_();
+  // Session is validated again under lock so revocation cannot race photo access.
+  who=hrAuthSession_(p.sessionToken);const staff=['ADMIN','HR'].includes(who.role),read=p.action==='employeePhotoRead';
+  if(!staff&&(!read||!hrAuthPortalRole_(who.role)||!who.employeeId))throw Error('ADMIN_REQUIRED');
+  if(read){
+   const requested=p.own===true&&!staff?[who.employeeId]:p.ids;
+   if(!Array.isArray(requested)||!requested.length||requested.length>10||new Set(requested).size!==requested.length)throw Error('DATA_TIDAK_VALID');
+   const ids=requested.map(hrPhotoId_);if(!staff&&ids.some(id=>id!==who.employeeId))throw Error('ADMIN_REQUIRED');
+   const employees=new Map(hrRows_('HR_Pegawai').map(e=>[e.ID,e]));
+   if(ids.some(id=>!employees.has(id)))throw Error('PILIH_PEGAWAI');
+   if(!staff&&(employees.get(who.employeeId).AKTIF===false||employees.get(who.employeeId).DIARSIPKAN_PADA))throw Error('AUTH_REQUIRED');
+   const latest=hrPhotoLatest_(hrRows_('HR_FotoProfil'));let folder;
+   return {photos:ids.map(id=>{
+    const row=latest.get(id);if(!row||!row.DRIVE_FILE_ID)return {id,version:Number(row?.VERSI||0)};
+    folder=folder||hrPrivateFolder_();const file=DriveApp.getFileById(row.DRIVE_FILE_ID);hrPhotoPrivateFile_(file,folder);
+    const base64=Utilities.base64Encode(file.getBlob().getBytes());hrPhotoBytes_(base64,row.MIME_TYPE);
+    return {id,version:Number(row.VERSI),base64,mime:row.MIME_TYPE};
+   })};
+  }
+  if(!['employeePhotoSave','employeePhotoRemove'].includes(p.action))throw Error('AKSI_TIDAK_VALID');
+  const id=hrPhotoId_(p.ID),employee=hrRows_('HR_Pegawai').find(e=>e.ID===id);if(!employee||employee.DIARSIPKAN_PADA)throw Error('PILIH_PEGAWAI');
+  if(!Number.isSafeInteger(p.expectedVersion)||p.expectedVersion<0||typeof p.requestId!=='string'||!/^[a-f0-9-]{20,80}$/.test(p.requestId))throw Error('DATA_TIDAK_VALID');
+  const save=p.action==='employeePhotoSave',bytes=save?hrPhotoBytes_(p.base64,p.mime):null;
+  const digest=save?hrPhotoDigest_(bytes):'',fp=JSON.stringify([p.action,who.email,id,p.expectedVersion,save?p.mime:'',digest]);
+  const rows=hrRows_('HR_FotoProfil'),old=hrPhotoLatest_(rows).get(id),version=Number(old?.VERSI||0);
+  const duplicate=rows.find(r=>r.REQUEST_ID===p.requestId);
+  if(duplicate){if(duplicate.FINGERPRINT!==fp)throw Error('REQUEST_CONFLICT');if(duplicate.VERSI!==version)throw Error('DATA_BERUBAH_MUAT_ULANG');return {ok:true,id,version};}
+  if(version!==p.expectedVersion)throw Error('DATA_BERUBAH_MUAT_ULANG');
+  let fileId='';
+  if(save){
+   const folder=hrPrivateFolder_(),name='HR-PROFIL-'+p.requestId;const found=folder.getFilesByName(name);let file;
+   if(found.hasNext()){file=found.next();if(found.hasNext())throw Error('REQUEST_CONFLICT');hrPhotoPrivateFile_(file,folder);if(hrPhotoDigest_(file.getBlob().getBytes())!==digest)throw Error('REQUEST_CONFLICT');}
+   else{file=folder.createFile(Utilities.newBlob(bytes,p.mime,name));hrPhotoPrivateFile_(file,folder);}
+   fileId=file.getId();
+  }
+  const sh=hrEnsureColumns_('HR_FotoProfil',HR_PHOTO_HEADERS_,[]);
+  sh.appendRow([Utilities.getUuid(),id,version+1,p.requestId,fp,fileId,save?p.mime:'',who.email,new Date().toISOString()]);
+  // Do not trash historical private files automatically. Revoked/old photo versions
+  // are inaccessible through this endpoint and can be recovered by the Drive owner.
+  try{hrAuthAudit_(who.email,save?'SAVE_PROFILE_PHOTO':'REMOVE_PROFILE_PHOTO',id);}catch(e){console.log('HR profile photo audit write unavailable');}
+  return {ok:true,id,version:version+1};
+ }finally{lock.releaseLock();}
+}

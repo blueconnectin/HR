@@ -16,6 +16,8 @@ case'leaveRead':return {types:[],records:[],balances:[],year:2026};
 case'payrunRead':return {period:body.period||month,total:{gross:150000000,deductions:5000000,net:145000000},records:[{ID:'run1',STATUS:'SUBMITTED',REVISI:1,snapshot:{name:'Pegawai Contoh',net:145000000},CATATAN_TINDAKAN:'Fixture pengujian'}],assignments:[]};
 case'kpiRead':return {periodId:'p1',periods:[{ID:'p1',NAMA:'Evaluasi akhir tahun contoh',AKTIF:true,MULAI_PADA:'2026-12-01',SAMPAI_PADA:day}],records:[{ID:'k1',STATUS:'PLAN',REVISI:1,snapshot:{name:'Pegawai Contoh',total:null}}]};
 case'dashboardRead':return {period:body.period||month,today:day,until:'2027-01-26',headcount:{total:2,active:2,inactive:0,withoutManager:1,divisions:[{label:'Operasional',count:2}],statuses:[{label:'Kontrak',count:2}]},contracts:{active:1,expiring:1,expired:0,future:0,missing:1,review:0},documents:{requiredRules:3,requiredChecks:6,missingRequired:1,needsReviewRequired:0,expiringRequired:1,expiredDocuments:0,expiringDocuments:1},attendance:{scheduled:20,complete:18,partial:1,notRecorded:1,lateRecorded:2,lateMeasured:20},leave:{overlaps:1,states:[{label:'PENDING',count:1}]},kpi:{evaluations:1,states:[{label:'PLAN',count:1}],finalCount:0,meanScore:null},...(role==='ADMIN'?{payroll:{records:2,finalCount:1,gross:150000000,deductions:5000000,net:145000000,states:[{label:'FINALIZED',count:1}]}}:{})};
+case'employeePhotoRead':return {photos:(body.ids||[]).map(id=>({id,version:0}))};
+case'employeePhotoSave':case'employeePhotoRemove':return {ok:true,id:body.ID,version:body.expectedVersion+1};
 case'employmentHistory':return {history:[]};
 case'exchangeRead':return {period:body.period||month,batches:[],history:[]};
 case'portalRead':return {year:2026,today:day,profile:{NAMA:'Pegawai Contoh',NIP:'UJI-001',DIVISI:'Operasional',JABATAN:'Teknisi',STATUS:'Kontrak',EMAIL:'uji@example.invalid',TELEPON:'080000000000'},attendance:[],leave:[],balances:[],types:[],inbox:[],slips:[],kpiResults:[]};
@@ -173,7 +175,7 @@ for(const [width,role] of [[360,'HR'],[1366,'ADMIN']])test('employee directory, 
  await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,role);
  await go(page,'employees');await expect(page.locator('#employees .employee-directory-head')).toContainText('2 tercatat');
  await expect(page.locator('#employees .employee-identity small:visible, #employees .employee-mobile-nip:visible')).toContainText(['UJI-001','UJI-002']);
- await page.locator('#employee-status').selectOption('Nonaktif');await expect(page.locator('#employees .employee-directory')).toContainText('Tidak ada pegawai yang sesuai pencarian.');
+ await page.locator('#employee-filter-toggle').click();await page.locator('#employee-status').selectOption('Nonaktif');await expect(page.locator('#employees .employee-directory')).toContainText('Tidak ada pegawai yang sesuai pencarian.');
  await page.locator('#employee-status').selectOption('Aktif');await expect(page.locator('#employees .employee-directory-head')).toContainText('2 tercatat');await noOverflow(page);
  const download=page.waitForEvent('download');await page.locator('#employee-export').click();expect((await download).suggestedFilename()).toBe('daftar-pegawai.csv');
  await page.locator('#employees [data-edit="emp1"]:visible').first().click();await expect(page.locator('#editor .profile-enterprise')).toBeVisible();
@@ -220,7 +222,7 @@ test('BCI standard: filter recovery, keyboard context, touch size and reduced mo
  await page.locator('#search').fill('tidak-ada-pegawai-ini');await expect(page.locator('#employees .employee-directory [role="status"]')).toContainText('Tidak ada pegawai yang sesuai pencarian.');
  await expect(page.locator('#employee-reset')).toBeVisible();await noOverflow(page);await snap(page,info,'filter-kosong');
  await page.locator('#employee-reset').click();await expect(page.locator('#search')).toHaveValue('');await expect(page.locator('#search')).toBeFocused();await expect(page.locator('#employee-reset')).toHaveCount(0);
- await page.locator('#employee-status').selectOption('Nonaktif');await expect(page.locator('#employee-status')).toBeFocused();await page.locator('#employee-reset').click();
+ await page.locator('#employee-filter-toggle').click();await page.locator('#employee-status').selectOption('Nonaktif');await expect(page.locator('#employee-status')).toBeFocused();await page.locator('#employee-reset').click();
  for(const selector of ['#profile','#employee-export','#employees [data-edit-employee]:visible','#employees [data-archive-employee]:visible']){
   expect((await page.locator(selector).first().boundingBox()).height,selector).toBeGreaterThanOrEqual(44);
  }
@@ -252,4 +254,144 @@ for(const width of [360,1366])test('premium violet hierarchy retains real metric
  for(const action of await actions.all())expect(await action.evaluate(button=>{const r=button.getBoundingClientRect(),d=button.closest('dialog').getBoundingClientRect();return r.right<=d.right&&r.left>=d.left;}),'every profile action must remain inside dialog').toBe(true);
  await page.screenshot({path:info.outputPath('premium-profil.png'),animations:'disabled'});
  await page.locator('#close').click();expect(calls.filter(x=>x==='bootstrap')).toHaveLength(1);expect(calls).not.toContain('saveEmployee');expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+const polishLongDemo={...demo,
+ divisions:[{ID:'d1',NAMA:'Operasional Jaringan dan Infrastruktur Pelanggan Sangat Panjang',AKTIF:true},{ID:'d2',NAMA:'Keuangan Administrasi Dan Layanan',AKTIF:true}],
+ positions:[{ID:'j1',NAMA:'Teknisi Infrastruktur Layanan Pelanggan Regional',AKTIF:true}],
+ employees:[...demo.employees.map((x,i)=>({...x,NAMA:i?'NamaPegawaiSangatPanjangTanpaSpasiUntukPengujianResponsif':'Andi Contoh Saputra',PROFIL:{JENIS_KONTRAK:'PKWT'}})),{ID:'emp3',NIP:'UJI-003',NAMA:'Siti Pengujian Nonaktif',DIVISI_ID:'d2',JABATAN_ID:'j1',AKTIF:false,REVISI:1,PROFIL:{JENIS_KONTRAK:'MITRA'}}],
+ relationshipKinds:[{ID:'PKWT',NAMA:'Perjanjian Kerja Waktu Tertentu untuk Operasional Regional',AKTIF:true,REVISI:1},{ID:'MITRA',NAMA:'Mitra',AKTIF:true,REVISI:1}]};
+const polishOverrides={appStart:(result,body)=>({...result,bootstrap:body.lite===true?core(polishLongDemo):polishLongDemo}),bootstrap:(result,body)=>body.lite===true?core(polishLongDemo):polishLongDemo};
+async function assertDialogWithin(page){
+ const editor=page.locator('#editor');await expect(editor).toBeVisible();
+ expect(await editor.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'dialog must fit long data and controls').toBe(true);
+ const controls=editor.locator('button:visible,input:visible,select:visible,textarea:visible');
+ for(const c of await controls.all()){expect(await c.evaluate(e=>{const r=e.getBoundingClientRect(),d=e.closest('dialog').getBoundingClientRect();return r.width===0||r.left>=d.left-2&&r.right<=d.right+2;}),'visible dialog controls fit horizontally').toBe(true);}
+}
+for(const width of [360,390,768,1024,1440])test('HR polish compact filters and long data, all admin routes '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,'ADMIN',polishOverrides);
+ await expect(page.locator('#overview .home-metric').first().locator('strong')).toHaveText('3');
+ await expect(page.locator('#overview .home-metric').nth(1).locator('strong')).toHaveText('2');
+ await page.screenshot({path:info.outputPath('overview.png'),animations:'disabled'});await go(page,'employees');
+ const filter=page.locator('#employee-filter-toggle');await expect(filter).toHaveAttribute('aria-expanded','false');await expect(page.locator('#employee-filter-options')).toBeHidden();
+ const searchBox=await page.locator('#search').boundingBox(),filterBox=await filter.boundingBox();expect(Math.abs(searchBox.y-filterBox.y)).toBeLessThan(2);expect(filterBox.x).toBeGreaterThan(searchBox.x);expect(filterBox.height).toBeGreaterThanOrEqual(44);
+ await expect(page.locator('#employee-export')).toBeVisible();await page.screenshot({path:info.outputPath('employees.png'),animations:'disabled'});
+ await filter.click();await expect(filter).toHaveAttribute('aria-expanded','true');await page.locator('#division').selectOption('d2');await expect(page.locator('#division')).toBeFocused();
+ await expect(filter.locator('.filter-count')).toHaveText('1');await page.locator('#employee-status').selectOption('Nonaktif');await expect(filter.locator('.filter-count')).toHaveText('2');
+ await expect(page.locator('#employees .employee-directory-head')).toContainText('1 tercatat');await noOverflow(page);
+ const download=page.waitForEvent('download');await page.locator('#employee-export').click();expect((await download).suggestedFilename()).toBe('daftar-pegawai.csv');
+ await page.locator('#employee-reset').click();await expect(page.locator('#search')).toBeFocused();await expect(filter.locator('.filter-count')).toHaveCount(0);await filter.click();await expect(page.locator('#employee-filter-options')).toBeHidden();
+ await page.locator('#employees [data-edit="emp2"]:visible').first().click();await assertDialogWithin(page);await expect(page.locator('#profile-panel-main')).toContainText('UJI-002');await page.screenshot({path:info.outputPath('profile.png'),animations:'disabled'});
+ await page.locator('#profile-tab-employment').click();await assertDialogWithin(page);await page.locator('#close').click();
+ await page.locator('#add').click();await assertDialogWithin(page);await expect(page.locator('#fields input[name="NIP"]')).toHaveAttribute('readonly','');await page.screenshot({path:info.outputPath('employee-form.png'),animations:'disabled'});await page.locator('#close').click();
+ const paths=[['documents','Dokumen pegawai'],['masters','Divisi'],['organization','Bagan organisasi'],['attendance','Jadwal shift'],['leave','Permohonan cuti, izin & sakit'],['payroll','Penetapan per pegawai'],['payruns','Payroll periode'],['kpi','Periode KPI'],['management','Ringkasan Manajemen'],['exchange','Pertukaran data manual']];
+ for(const [view,heading] of paths){await page.evaluate(view=>location.hash=view,view);await expect(page.locator('#'+view)).toBeVisible();await expect(page.locator('#'+view)).toContainText(heading);await noOverflow(page);if(view==='attendance'){await expect(page.locator('#attendance .ops-week-empty')).toContainText('Belum ada jadwal tercatat');await expect(page.locator('#attendance .ops-attendance-table')).toHaveCount(0);}}
+ expect(calls.filter(x=>x==='bootstrap')).toHaveLength(1);expect(calls).not.toContain('saveEmployee');expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+for(const width of [360,390,768,1024,1440])test('HR polish role-specific routes without overflow '+width,async({browser})=>{
+ for(const role of ['EMPLOYEE','FINANCE','MANAGER','HR']){
+  const page=await browser.newPage({viewport:{width,height:900}});
+  try{const{calls,errors,unexpected}=await mount(page,role);await noOverflow(page);
+   if(role==='HR'){await go(page,'masters');await expect(page.locator('#masters a[href="#payroll"]')).toHaveCount(0);await noOverflow(page);}
+   else{await expect(page.locator('#portal')).toContainText('Profil saya');await expect(page.locator('#mobile-nav a[href="#employees"]')).toHaveCount(0);
+    if(role==='FINANCE'){await go(page,'payruns');await expect(page.locator('#payruns')).toContainText('Payroll periode');await expect(page.locator('#payrun-add')).toHaveCount(0);}
+    if(role==='MANAGER'){await go(page,'kpi');await expect(page.locator('#kpi')).toContainText('Evaluasi pegawai');await expect(page.locator('#kpi-add-period')).toHaveCount(0);}
+    expect(calls).not.toContain('bootstrap');await noOverflow(page);}
+   expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+  }finally{await page.close();}
+ }
+});
+
+// Directory revision: ordinary and exceptional content, with exact action targets and no data writes.
+const refinedDirectoryDemo={...demo,divisions:[{ID:'d1',NAMA:'Operasional',AKTIF:true},{ID:'d2',NAMA:'Finance & Accounting',AKTIF:true},{ID:'d3',NAMA:'Project & Partnership',AKTIF:true}],
+ positions:[{ID:'j1',NAMA:'Teknisi IKR',AKTIF:true},{ID:'j2',NAMA:'Finance Officer',AKTIF:true},{ID:'j3',NAMA:'Project Coordinator',AKTIF:true},{ID:'j4',NAMA:'Network Operations Specialist',AKTIF:true}],
+ relationshipKinds:[{ID:'PKWT',NAMA:'PKWT',AKTIF:true},{ID:'PKWTT',NAMA:'PKWTT',AKTIF:true},{ID:'MITRA',NAMA:'Mitra',AKTIF:true}],
+ employees:[
+ {ID:'demo1',NIP:'BCI-2026-0001',NAMA:'Ardi Pratama',DIVISI_ID:'d1',JABATAN_ID:'j1',AKTIF:true,REVISI:1,PROFIL:{JENIS_KONTRAK:'MITRA'}},
+ {ID:'demo2',NIP:'BCI-2026-0002',NAMA:'Nadia Permatasari',DIVISI_ID:'d2',JABATAN_ID:'j2',AKTIF:true,REVISI:1,PROFIL:{JENIS_KONTRAK:'PKWTT'}},
+ {ID:'demo3',NIP:'BCI-2026-0003',NAMA:'Raka Aditya Nugraha',DIVISI_ID:'d3',JABATAN_ID:'j3',AKTIF:true,REVISI:1,PROFIL:{JENIS_KONTRAK:'PKWT'}},
+ {ID:'demo4',NIP:'BCI-2026-0004',NAMA:'Dewi Anggraini',DIVISI_ID:'d1',JABATAN_ID:'j4',AKTIF:true,REVISI:1,PROFIL:{JENIS_KONTRAK:'PKWT'}},
+ {ID:'demo5',NIP:'BCI-2026-0005',NAMA:'Fajar Ramadhan',DIVISI_ID:'d1',JABATAN_ID:'j1',AKTIF:false,REVISI:1,PROFIL:{JENIS_KONTRAK:'MITRA'}}]};
+const previewPhotoRecords=['demo1','demo2','demo4'].map((id,i)=>({id,version:1,mime:'image/png',base64:fs.readFileSync(path.join(__dirname,'fixtures','profile-demo-'+(i+1)+'.png')).toString('base64')}));
+const directoryState=body=>({...body.lite===true?core(refinedDirectoryDemo):refinedDirectoryDemo,profilePhotoEnabled:true});
+const directoryOverrides={appStart:(result,body)=>({...result,bootstrap:directoryState(body)}),bootstrap:(result,body)=>directoryState(body),employeePhotoRead:(result,body)=>({photos:(body.ids||[]).map(id=>previewPhotoRecords.find(x=>x.id===id)||{id,version:0})})};
+for(const width of [360,390,768,1024,1101,1280,1440])test('Refined employee directory '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:width<500?844:900});
+ const {errors,calls,unexpected}=await mount(page,'ADMIN',directoryOverrides);
+ await go(page,'employees');await expect(page.locator('#employees .employee-directory-head')).toContainText('5 tercatat');
+ await expect(page.locator('#employees .directory-identity:visible')).toHaveCount(5);
+ await expect(page.locator('#employees .directory-actions button:visible')).toHaveCount(10);
+ const directory=page.locator('#employees .directory-refined');await expect(directory.locator('#search')).toBeVisible();await expect(directory.locator('.employee-card')).toHaveCount(5);
+ expect(await directory.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ for(const row of await page.locator('#employees .employee-card:visible').all()){
+  const sizes=await row.evaluate(el=>{const outer=el.getBoundingClientRect();return [...el.querySelectorAll('button, .directory-kind, .directory-position, .directory-division, .contract-pill')].filter(n=>!!n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect();return {text:n.textContent,inside:r.left>=outer.left-1&&r.right<=outer.right+1}})});
+  for(const s of sizes)expect(s.inside,s.text).toBe(true);
+ }
+ await expect(page.locator('#employees .employee-card-avatar img, #employees .employee-photo-avatar img')).toHaveCount(3);await noOverflow(page);await page.screenshot({path:info.outputPath('directory-preview.png'),animations:'disabled'});
+ await page.locator('#employees [data-edit-employee="demo2"]:visible').click();await expect(page.locator('#editor')).toBeVisible();await expect(page.locator('#editor input[name=NAMA]')).toHaveValue('Nadia Permatasari');await page.locator('#close').click();
+ page.once('dialog',d=>d.dismiss());await page.locator('#employees [data-archive-employee="demo2"]:visible').click();expect(calls).not.toContain('employeeArchive');
+ await page.locator('#employee-filter-toggle').click();await page.locator('#employee-status').selectOption('Nonaktif');await expect(page.locator('#employees .directory-identity:visible')).toHaveCount(1);await expect(page.locator('#employees .directory-identity:visible')).toContainText('Fajar Ramadhan');
+ await page.locator('#employee-reset').click();await page.locator('#toggle-archive').click();await expect(page.locator('#employees .employee-directory-head')).toContainText('Arsip pegawai');
+ await page.locator('#toggle-archive').click();await expect(page.locator('#employees .directory-identity:visible')).toHaveCount(5);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+for(const width of [390,1440])test('Private photo upload through the employee profile '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});let photo=null,version=0,encodedBody,readRequests=[];
+ const overrides={...directoryOverrides,employeePhotoRead:(result,body)=>{readRequests.push(body);return {photos:body.ids.map(id=>id==='demo1'?{id,version,...(photo||{})}:{id,version:0})};},employeePhotoSave:(result,body)=>{encodedBody=body;expect(body.expectedVersion).toBe(version);photo={mime:body.mime,base64:body.base64};version++;return {ok:true,id:body.ID,version};},employeePhotoRemove:(result,body)=>{expect(body.expectedVersion).toBe(version);photo=null;version++;return {ok:true,id:body.ID,version};}};
+ const {calls,errors,unexpected}=await mount(page,'HR',overrides);expect(calls).toEqual(['appStart']);await go(page,'employees');await expect(page.locator('#employees .employee-card')).toHaveCount(5);await expect.poll(()=>readRequests.length).toBe(1);expect(readRequests[0].ids).toHaveLength(5);
+ await page.locator('#employees .employee-card [data-edit="demo1"]:visible').click();await expect(page.locator('#photo-profile')).toBeVisible();await page.locator('#photo-profile').click();await expect(page.locator('#employee-photo-file')).toBeEnabled();
+ await page.locator('#employee-photo-file').setInputFiles(path.join(__dirname,'fixtures','profile-demo-1.png'));await expect(page.locator('#employee-photo-save')).toBeEnabled();await expect(page.locator('#editor .photo-editor-preview img')).toBeVisible();await page.screenshot({path:info.outputPath('photo-preview.png'),animations:'disabled'});
+ await page.locator('#employee-photo-save').click();await expect(page.locator('#employee-photo-info')).toContainText('berhasil disimpan');expect(encodedBody.mime).toBe('image/jpeg');expect(Buffer.from(encodedBody.base64,'base64').length).toBeLessThanOrEqual(131072);expect(encodedBody.ID).toBe('demo1');await expect(page.locator('#editor .photo-editor-preview img')).toBeVisible();
+ await page.locator('#photo-back').click();await expect(page.locator('#editor .profile-photo-avatar img')).toBeVisible();await page.locator('#close').click();await expect(page.locator('#employees [data-employee-photo="demo1"] img')).toBeVisible();
+ await page.locator('#employees .employee-card [data-edit="demo1"]').click();await page.locator('#photo-profile').click();await expect(page.locator('#employee-photo-remove')).toBeEnabled();
+ page.once('dialog',d=>d.accept());await page.locator('#employee-photo-remove').click();await expect(page.locator('#employee-photo-info')).toContainText('dihapus');await expect(page.locator('#editor .photo-editor-preview img')).toHaveCount(0);await page.locator('#close').click();await expect(page.locator('#employees [data-employee-photo="demo1"] img')).toHaveCount(0);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+test('Portal account receives only its own private photo and no edit control',async({page})=>{
+ const p=previewPhotoRecords[0];let photos=[];const {calls,errors,unexpected}=await mount(page,'EMPLOYEE',{portalRead:r=>({...r,profilePhotoEnabled:true}),employeePhotoRead:(r,b)=>{photos.push(b);return {photos:[p]};}});
+ await expect(page.locator('#portal .profile-photo-avatar img')).toBeVisible();expect(photos).toHaveLength(1);expect(photos[0].own).toBe(true);expect(photos[0].ids).toBeUndefined();await expect(page.locator('#photo-profile')).toHaveCount(0);expect(calls).not.toContain('bootstrap');expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+for(const width of [320,360,390,768,900,1024,1440])test('Refined HR login form fits and remains functional '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:width<=390?780:900});
+ const errors=[],requests=[];let releaseSession,startedResolve;const blocked=new Promise(r=>releaseSession=r),started=new Promise(r=>startedResolve=r);
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',async route=>{
+  const req=route.request(),u=new URL(req.url());if(u.hostname!=='hr.test')return route.abort();
+  if(u.pathname==='/api/hr'){
+   const b=JSON.parse(req.postData()||'{}');requests.push(b.action);
+   if(b.action==='appStart'){startedResolve();await blocked;return route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}});}
+   if(b.action==='authConfig')return route.fulfill({json:{setupRequired:false}});
+   if(b.action==='authLogin')return route.fulfill({status:401,json:{error:'LOGIN_INVALID'}});
+   return route.fulfill({status:400,json:{error:'HR_API_UNAVAILABLE'}});
+  }
+  const rel=u.pathname==='/'?'index.html':u.pathname.slice(1);
+  if(!/^(index.html|app.js|styles.css|manifest.webmanifest|icons\/[a-zA-Z0-9._-]+)$/.test(rel))return route.fulfill({status:404});
+  const file=path.join(root,rel);return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
+ });
+ try{
+  await page.goto('https://hr.test/',{waitUntil:'domcontentloaded'});await started;
+  await expect(page.locator('#login-submit')).toBeDisabled();await expect(page.locator('#login-submit')).toHaveText('Memeriksa sesi…');
+  await expect(page.getByRole('heading',{name:'Masuk ke HR'})).toBeVisible();await noOverflow(page);if(width<=900){expect((await page.locator('.login-brand').boundingBox()).height).toBeLessThanOrEqual(100);expect(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+2)).toBe(true);}
+  releaseSession();await expect(page.locator('#login-submit')).toBeEnabled();await expect(page.locator('#login-submit')).toHaveText('Masuk');await expect(page.locator('#setup-toggle')).toBeHidden();
+  await expect(page.getByRole('link',{name:'Masuk dengan Akun BCI'})).toHaveAttribute('href','https://mobile.blueconnect.id/account.html#hr');
+  const controls=page.locator('#login-form input:visible,#login-form button:visible,.central-login-link:visible');
+  for(const c of await controls.all()){const b=await c.boundingBox();expect(b.height).toBeGreaterThanOrEqual(44);expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(width+1);}
+  await page.screenshot({path:info.outputPath('login-preview.png'),animations:'disabled'});
+  await page.locator('#toggle-password').click();await expect(page.locator('#login-password')).toHaveAttribute('type','text');await expect(page.locator('#toggle-password')).toHaveAttribute('aria-pressed','true');
+  await page.locator('#toggle-password').click();await expect(page.locator('#login-password')).toHaveAttribute('type','password');
+  await page.locator('#login-form [name=email]').fill('uji@example.invalid');await page.locator('#login-password').fill('fixture-password');await page.locator('#login-submit').click();
+  await expect(page.locator('#login-error')).not.toBeEmpty();await expect(page.locator('#login-submit')).toBeEnabled();await noOverflow(page);expect(errors).toEqual([]);expect(requests).toEqual(['appStart','authConfig','authLogin']);
+ }finally{releaseSession();}
+});
+test('HR login admin setup form remains accessible and returns to normal login',async({page},info)=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route('**/*',async route=>{
+  const req=route.request(),u=new URL(req.url());if(u.hostname!=='hr.test')return route.abort();
+  if(u.pathname==='/api/hr'){const b=JSON.parse(req.postData()||'{}');return b.action==='appStart'?route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}}):route.fulfill({json:{setupRequired:true}});}
+  const rel=u.pathname==='/'?'index.html':u.pathname.slice(1);if(!/^(index.html|app.js|styles.css|manifest.webmanifest|icons\/[a-zA-Z0-9._-]+)$/.test(rel))return route.fulfill({status:404});
+  const file=path.join(root,rel);return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
+ });
+ await page.goto('https://hr.test/');await expect(page.locator('#setup-toggle')).toBeVisible();await page.locator('#setup-toggle').click();
+ await expect(page.getByRole('heading',{name:'Siapkan admin HR'})).toBeVisible();await expect(page.locator('#login-form [name=name]')).toBeVisible();await expect(page.locator('#login-form [name=code]')).toBeVisible();await expect(page.locator('#login-password')).toHaveAttribute('autocomplete','new-password');await noOverflow(page);
+ await page.locator('#setup-toggle').click();await expect(page.getByRole('heading',{name:'Masuk ke HR'})).toBeVisible();await expect(page.locator('#login-form [name=name]')).toBeHidden();await expect(page.locator('#login-password')).toHaveAttribute('autocomplete','current-password');
 });
