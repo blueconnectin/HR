@@ -5,7 +5,7 @@ function fixture(){
  const c={data:{employees:[{ID:'a',NAMA:'<Pegawai>',AKTIF:true}]},currentUser:{role:'HR'},route:'leave',authGeneration:1,formState:null,
   $:s=>{if(!nodes.has(s))nodes.set(s,{});return nodes.get(s);},document:{querySelectorAll:()=>[]},esc:s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'),contractDates:()=>({today:'2026-12-27'}),notice:()=>{},message:String,
   crypto:{randomUUID:()=>require('node:crypto').randomUUID()},field:(...args)=>JSON.stringify(args),select:(...args)=>JSON.stringify(args),open:(...args)=>openCalls.push(args),call:(action,p)=>{calls.push({action,p});return Promise.resolve({types:[],records:[],balances:[]});}};
- vm.createContext(c);vm.runInContext(source.slice(source.indexOf('let leaveState='),source.indexOf('function render(){')),c);return{c,nodes,openCalls,calls};
+ vm.createContext(c);vm.runInContext(source.slice(source.indexOf('const opsWeekDays='),source.indexOf('function attendanceRowsHTML('))+source.slice(source.indexOf('let leaveState='),source.indexOf('function render(){')),c);return{c,nodes,openCalls,calls};
 }
 test('leave panel renders escaped employee/type names, distinct pending balance, negative balance and overlap warning',()=>{
  const {c,nodes,openCalls}=fixture();vm.runInContext(`leaveState={year:2026,types:[{ID:'t',NAMA:'<Jenis>',AKTIF:true}],records:[{ID:'one',PEGAWAI_ID:'a',JENIS_ID:'t',JENIS_NAMA:'<Jenis>',MULAI_PADA:'2026-12-05',SAMPAI_PADA:'2026-12-06',HARI:1,STATUS:'PENDING',REVISI:1},{ID:'two',PEGAWAI_ID:'a',JENIS_ID:'t',JENIS_NAMA:'<Jenis>',MULAI_PADA:'2026-12-06',SAMPAI_PADA:'2026-12-07',HARI:2,STATUS:'APPROVED',REVISI:2}],balances:[{PEGAWAI_ID:'a',JENIS_ID:'t',KUOTA:1,SISA:-1,TERPAKAI:2,MENUNGGU:1}]};renderLeave();`,c);

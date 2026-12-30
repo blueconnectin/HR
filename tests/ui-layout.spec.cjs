@@ -16,6 +16,7 @@ case'leaveRead':return {types:[],records:[],balances:[],year:2026};
 case'payrunRead':return {period:body.period||month,total:{gross:150000000,deductions:5000000,net:145000000},records:[{ID:'run1',STATUS:'SUBMITTED',REVISI:1,snapshot:{name:'Pegawai Contoh',net:145000000},CATATAN_TINDAKAN:'Fixture pengujian'}],assignments:[]};
 case'kpiRead':return {periodId:'p1',periods:[{ID:'p1',NAMA:'Evaluasi akhir tahun contoh',AKTIF:true,MULAI_PADA:'2026-12-01',SAMPAI_PADA:day}],records:[{ID:'k1',STATUS:'PLAN',REVISI:1,snapshot:{name:'Pegawai Contoh',total:null}}]};
 case'dashboardRead':return {period:body.period||month,today:day,until:'2027-01-26',headcount:{total:2,active:2,inactive:0,withoutManager:1,divisions:[{label:'Operasional',count:2}],statuses:[{label:'Kontrak',count:2}]},contracts:{active:1,expiring:1,expired:0,future:0,missing:1,review:0},documents:{requiredRules:3,requiredChecks:6,missingRequired:1,needsReviewRequired:0,expiringRequired:1,expiredDocuments:0,expiringDocuments:1},attendance:{scheduled:20,complete:18,partial:1,notRecorded:1,lateRecorded:2,lateMeasured:20},leave:{overlaps:1,states:[{label:'PENDING',count:1}]},kpi:{evaluations:1,states:[{label:'PLAN',count:1}],finalCount:0,meanScore:null},...(role==='ADMIN'?{payroll:{records:2,finalCount:1,gross:150000000,deductions:5000000,net:145000000,states:[{label:'FINALIZED',count:1}]}}:{})};
+case'employmentHistory':return {history:[]};
 case'exchangeRead':return {period:body.period||month,batches:[],history:[]};
 case'portalRead':return {year:2026,today:day,profile:{NAMA:'Pegawai Contoh',NIP:'UJI-001',DIVISI:'Operasional',JABATAN:'Teknisi',STATUS:'Kontrak',EMAIL:'uji@example.invalid',TELEPON:'080000000000'},attendance:[],leave:[],balances:[],types:[],inbox:[],slips:[],kpiResults:[]};
 default:throw new Error('Unexpected action '+action);
@@ -35,8 +36,8 @@ async function snap(page,info,name){await page.evaluate(async()=>{await document
 async function go(page,view,nav='nav'){await page.locator(nav+' a[href="#'+view+'"]:visible').first().click();await expect(page.locator('#'+view)).toBeVisible();}
 for(const width of [360,430,768,1366])test('admin modules remain themed, responsive and clickable '+width,async({page},info)=>{
  await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,'ADMIN');
- await expect(page.locator('#overview .stats')).toBeVisible();await expect(page.locator('#overview .insight-hero')).toContainText('2 / 2');await expect(page.locator('#overview .insight-ring-label')).toHaveText('100%');await expect(page.locator('#overview .insight-composition')).toContainText('Operasional');await expect(page.locator('#overview .insight-composition meter')).toHaveAttribute('value','2');expect(calls).not.toContain('dashboardRead');expect(calls).not.toContain('attendanceRead');expect(calls).toEqual(['appStart']);await expect(page.locator('#overview .stat').first()).toHaveCSS('border-top-color','rgb(233, 224, 243)');await noOverflow(page);
- if(width<=900){await expect(page.locator('#mobile-nav')).toBeVisible();await expect(page.locator('#desktop-nav')).toBeHidden();await expect(page.locator('#mobile-nav a')).toHaveCount(4);}else{await expect(page.locator('#desktop-nav')).toBeVisible();}
+ await expect(page.locator('#overview .stats')).toBeVisible();await expect(page.locator('#overview .home-metric').nth(1)).toContainText('2');await expect(page.locator('#overview .home-ratio')).toHaveText('100%');await expect(page.locator('#overview .insight-composition')).toContainText('Operasional');await expect(page.locator('#overview .home-division-legend strong')).toHaveText('2');expect(calls).not.toContain('dashboardRead');expect(calls).not.toContain('attendanceRead');expect(calls).toEqual(['appStart']);await expect(page.locator('#overview .home-metric').nth(2)).toContainText('—');await expect(page.locator('#overview .home-metric').nth(3)).toContainText('—');await expect(page.locator('#overview .stat').first()).toHaveCSS('border-top-color','rgb(233, 224, 243)');await noOverflow(page);
+ if(width<=900){await expect(page.locator('#mobile-nav')).toBeVisible();await expect(page.locator('#desktop-nav')).toBeHidden();await expect(page.locator('#mobile-nav a')).toHaveCount(4);}else{await expect(page.locator('#desktop-nav')).toBeVisible();await expect(page.locator('#desktop-nav .nav-group-label')).toHaveText(['Ringkasan','Kepegawaian','Operasional','Pengaturan']);await expect(page.locator('#desktop-nav a[href="#organization"]')).toBeVisible();}
  await snap(page,info,'beranda');await go(page,'employees');await expect(page.locator('#employees')).toContainText('Monitoring kontrak');expect(calls.filter(x=>x==='bootstrap')).toHaveLength(1);await noOverflow(page);await snap(page,info,'pegawai');
  await go(page,'documents');await expect(page.locator('#documents .panel').first()).toBeVisible();await noOverflow(page);await snap(page,info,'dokumen');
  await go(page,'masters');await expect(page.locator('#masters>a.pay-entry')).toHaveCount(5);await expect(page.locator('#masters details summary')).toHaveText('Fitur tambahan');await expect(page.locator('#masters a[href="#kpi"]')).toBeHidden();await noOverflow(page);await snap(page,info,'lainnya');
@@ -62,7 +63,7 @@ test('empty dashboard data stays honest, scoped and responsive',async({page},inf
  await page.setViewportSize({width:360,height:900});
  const emptyHead={total:0,active:0,inactive:0,withoutManager:0,divisions:[],statuses:[]},emptyAttendance={scheduled:0,complete:0,partial:0,notRecorded:0,lateRecorded:0,lateMeasured:0};
  const {errors,calls,unexpected}=await mount(page,'HR',{appStart:d=>({...d,bootstrap:{...d.bootstrap,employees:[],divisions:[]}}),dashboardRead:d=>({...d,headcount:emptyHead,attendance:emptyAttendance})});
- await expect(page.locator('#overview .insight-ring-label')).toHaveText('—');await expect(page.locator('#overview .insight-hero')).toContainText('Belum ada pegawai tercatat.');
+ await expect(page.locator('#overview .home-ratio')).toHaveText('—');await expect(page.locator('#overview .home-metric').first()).toContainText('Belum ada pegawai tercatat.');
  await expect(page.locator('#overview .insight-composition')).toContainText('Belum ada data tercatat.');await noOverflow(page);
  await go(page,'masters');await page.locator('#masters details summary').click();await page.locator('#masters a[href="#management"]').click();await expect(page.locator('#management .insight-ring-label')).toHaveText('—');await expect(page.locator('#management .insight-hero')).toContainText('Belum ada jadwal tercatat pada bulan ini.');
  await expect(page.locator('#management .insight-hero')).toContainText('Bukan persentase kehadiran');await expect(page.locator('#management .dash-currency')).toHaveCount(0);await noOverflow(page);await snap(page,info,'empty-management');
@@ -90,7 +91,7 @@ test('light landing stays usable and a failed detail load does not present empty
  await page.setViewportSize({width:430,height:900});
  let failed=false;
  const {errors,calls,unexpected}=await mount(page,'ADMIN',{bootstrap:d=>{if(!failed){failed=true;return {error:'HR_API_UNAVAILABLE'};}return d;}});
- await expect(page.locator('#overview .insight-hero')).toContainText('2 / 2');expect(calls).toEqual(['appStart']);
+ await expect(page.locator('#overview .home-metric').nth(1)).toContainText('2');expect(calls).toEqual(['appStart']);
  await go(page,'documents');
  await expect(page.locator('#detail-retry')).toBeVisible();
  await expect(page.locator('#documents')).not.toContainText('Belum ada dokumen pegawai');
@@ -166,4 +167,49 @@ test('anonymous login is usable while optional setup config is still in flight',
   releaseConfig();await expect(page.locator('#login-view')).toBeHidden();
   expect(calls).toEqual(['appStart','authConfig','authLogin','bootstrap']);expect(errors).toEqual([]);
  }finally{releaseConfig();}
+});
+
+for(const [width,role] of [[360,'HR'],[1366,'ADMIN']])test('employee directory, profile tabs and hierarchy stay accessible '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});const {errors,calls,unexpected}=await mount(page,role);
+ await go(page,'employees');await expect(page.locator('#employees .employee-directory-head')).toContainText('2 tercatat');
+ await expect(page.locator('#employees .employee-identity small:visible, #employees .employee-mobile-nip:visible')).toContainText(['UJI-001','UJI-002']);
+ await page.locator('#employee-status').selectOption('Nonaktif');await expect(page.locator('#employees .employee-directory')).toContainText('Tidak ada pegawai yang sesuai pencarian.');
+ await page.locator('#employee-status').selectOption('Aktif');await expect(page.locator('#employees .employee-directory-head')).toContainText('2 tercatat');await noOverflow(page);
+ const download=page.waitForEvent('download');await page.locator('#employee-export').click();expect((await download).suggestedFilename()).toBe('daftar-pegawai.csv');
+ await page.locator('#employees [data-edit="emp1"]:visible').first().click();await expect(page.locator('#editor .profile-enterprise')).toBeVisible();
+ await expect(page.locator('#profile-tab-main')).toHaveAttribute('aria-selected','true');await expect(page.locator('#profile-panel-main')).toContainText('UJI-001');
+ await expect(page.locator('#profile-panel-contracts')).toBeHidden();await page.locator('#profile-panel-main [data-profile-jump="documents"]').click();
+ await expect(page.locator('#profile-panel-documents')).toBeVisible();await expect(page.locator('#upload-profile')).toBeVisible();
+ await page.locator('#profile-tab-contracts').click();await expect(page.locator('#add-contract')).toBeVisible();await expect(page.locator('#profile-panel-documents')).toBeHidden();
+ await page.locator('#profile-tab-history').click();await expect(page.locator('#employment-history-content')).toContainText('Belum ada mutasi tercatat');
+ await expect(page.locator('#editor .profile-actions')).toContainText('Edit pegawai');if(role==='ADMIN')await expect(page.locator('#editor .profile-actions')).toContainText('Atur penghasilan');else await expect(page.locator('#editor .profile-actions')).not.toContainText('Atur penghasilan');
+ await page.locator('#profile-tab-main').click();await noOverflow(page);await snap(page,info,'profil-pegawai');await page.locator('#close').click();
+ await page.evaluate(()=>location.hash='organization');await expect(page.locator('#organization .org-chart-scroll')).toBeVisible();await expect(page.locator('#organization .org-chart-scroll [data-edit="emp1"]')).toBeVisible();
+ await expect(page.locator('#organization .org-chart-scroll .org-branch .org-branch [data-edit="emp2"]')).toBeVisible();await noOverflow(page);await snap(page,info,'bagan-org');
+ await page.locator('#organization .org-chart-scroll [data-edit="emp2"]').click();await expect(page.locator('#editor .profile-heading')).toContainText('Nama Pegawai Contoh');await page.locator('#profile-tab-employment').click();await expect(page.locator('#profile-panel-employment')).toContainText('Andi Contoh');await page.locator('#close').click();
+ expect(calls.filter(x=>x==='bootstrap')).toHaveLength(1);expect(calls).not.toContain('saveEmployee');expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+for(const width of [360,1366])test('attendance week, leave calendar and payroll use scoped snapshots without eager reads or writes '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});
+ const record=(id,date,masuk,pulang)=>({ID:id,PEGAWAI_ID:'emp1',TANGGAL:date,SHIFT_ID:'shift1',SHIFT_NAMA:'Shift pagi contoh',MULAI:'08:00',SELESAI:'17:00',MASUK:masuk,PULANG:pulang,STATUS:masuk&&pulang?'Lengkap':masuk?'Belum pulang':'Belum dicatat',MENIT_HADIR:masuk&&pulang?540:null,MENIT_TERLAMBAT:null,REVISI:1});
+ const {errors,calls,unexpected}=await mount(page,'ADMIN',{
+  attendanceRead:(r,b)=>({...r,records:[record('a1','2026-12-21','08:00','17:00'),record('a2','2026-12-22','08:00',''),record('a3','2026-12-23','',''),record('a4','2026-12-15','08:00','17:00')].filter(x=>x.TANGGAL>=b.from&&x.TANGGAL<=b.to)}),
+  leaveRead:(r,b)=>({...r,year:b.year,types:[{ID:'t1',NAMA:'Cuti tahunan',AKTIF:true}],records:[{ID:'l1',PEGAWAI_ID:'emp1',JENIS_ID:'t1',JENIS_NAMA:'Cuti tahunan',MULAI_PADA:b.year+'-12-21',SAMPAI_PADA:b.year+'-12-23',HARI:3,STATUS:'APPROVED'},{ID:'l2',PEGAWAI_ID:'emp2',JENIS_ID:'t1',JENIS_NAMA:'Cuti tahunan',MULAI_PADA:b.year+'-12-22',SAMPAI_PADA:b.year+'-12-22',HARI:1,STATUS:'PENDING'}]})
+ });
+ expect(calls).toEqual(['appStart']);
+ await go(page,'masters');await page.locator('#masters a[href="#attendance"]').click();await expect(page.locator('#attendance-add')).toBeVisible();
+ await page.locator('#attendance [name="attendance-from"]').fill('2026-12-01');await page.locator('#attendance [name="attendance-to"]').fill('2026-12-27');await page.locator('#attendance-filter').click();
+ await expect(page.locator('#attendance .ops-attendance-summary')).toContainText('Jadwal tercatat');await expect(page.locator('#attendance .ops-attendance-table tbody')).toContainText('Lengkap');await expect(page.locator('#attendance .ops-attendance-table tbody')).toContainText('Belum lengkap');await expect(page.locator('#attendance .ops-attendance-table tbody')).toContainText('Belum dicatat');
+ const before=calls.length;await page.locator('#ops-attendance-prev').click();await expect(page.locator('#attendance .ops-attendance-table tbody')).toContainText('Andi Contoh');expect(calls.length).toBe(before);await page.locator('#ops-attendance-next').click();
+ await expect(page.locator('#attendance [data-attendance-edit]')).toHaveCount(4);await noOverflow(page);await snap(page,info,'operations-attendance');
+ await go(page,'masters');await page.locator('#masters a[href="#leave"]').click();await expect(page.locator('#ops-leave-calendar')).toBeVisible();
+ while(await page.locator('#ops-leave-next').isEnabled())await page.locator('#ops-leave-next').click();
+ await expect(page.locator('#ops-leave-calendar')).toContainText('Desember');await expect(page.locator('#ops-leave-calendar [aria-label*="22 Des: 1 disetujui, 1 menunggu"]')).toBeVisible();
+ const beforeLeave=calls.length;await page.locator('#ops-leave-prev').click();await expect(page.locator('#ops-leave-calendar')).toContainText('November');expect(calls.length).toBe(beforeLeave);await page.locator('#ops-leave-next').click();
+ await expect(page.locator('#leave [data-leave-decision]')).toHaveCount(2);await noOverflow(page);await snap(page,info,'operations-leave');
+ await go(page,'masters');await page.locator('#masters a[href="#payruns"]').click();await expect(page.locator('#payruns .ops-pay-meter')).toHaveCount(3);
+ await expect(page.locator('#payruns .ops-pay-meter').nth(0)).toHaveAttribute('max','150000000');await expect(page.locator('#payruns .ops-pay-meter').nth(1)).toHaveAttribute('value','5000000');await expect(page.locator('#payruns .ops-pay-meter').nth(2)).toHaveAttribute('value','145000000');
+ await expect(page.locator('#payruns [data-payrun-action="detail"]')).toBeVisible();await noOverflow(page);await snap(page,info,'operations-payroll');
+ expect(calls.filter(a=>!['appStart','attendanceRead','leaveRead','payrunRead','bootstrap'].includes(a))).toEqual([]);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
