@@ -21,3 +21,20 @@ test('appStart returns user and the existing bootstrap together without trusting
  assert(hr.ok);assert.equal(hr.result.user.role,'HR');assert(hr.result.bootstrap);
  f.advance(28800001);assert.equal(f.post({action:'appStart',sessionToken:a.sessionToken}).error,'AUTH_REQUIRED');
 });
+test('opt-in lite startup avoids five detail sheet reads; full snapshot remains available and auth stays enforced',()=>{
+ const f=authFixture(),a=admin(f),token=a.sessionToken;
+ const omitted=['HR_Status','HR_Kontrak','HR_Dokumen','HR_Unggahan','HR_PersyaratanDokumen'];
+ const requested=[];const old=f.ss.getSheetByName;f.ss.getSheetByName=name=>{requested.push(name);return old(name);};
+ assert.equal(f.post({action:'appStart',lite:true}).error,'AUTH_REQUIRED');
+ requested.length=0;const light=f.post({action:'appStart',lite:true,sessionToken:token});assert(light.ok);
+ assert.equal(light.result.bootstrap.detailsDeferred,true);
+ for(const sheet of omitted)assert(!requested.includes(sheet),sheet+' should be deferred');
+ const liteReads=requested.length;requested.length=0;const full=f.post({action:'appStart',sessionToken:token});
+ assert(full.ok);assert.equal(full.result.bootstrap.detailsDeferred,undefined);
+ for(const sheet of omitted)assert(requested.includes(sheet),sheet+' must be available in full snapshot');
+ assert.equal(requested.length-liteReads,5);
+ for(const key of ['employees','divisions','positions','relationshipKinds'])assert.deepEqual(light.result.bootstrap[key],full.result.bootstrap[key]);
+ for(const key of ['statuses','contracts','documents','documentRequirements','storageReady'])assert.equal(key in light.result.bootstrap,false);
+ assert(f.post({action:'bootstrap',lite:true,sessionToken:token}).result.detailsDeferred);
+ f.advance(28800001);assert.equal(f.post({action:'bootstrap',lite:true,sessionToken:token}).error,'AUTH_REQUIRED');
+});
