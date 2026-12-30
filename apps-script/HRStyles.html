@@ -355,4 +355,143 @@ aside nav a:hover{background:#f7f4fb}
  .employee-directory .employee-mobile-row .employee-actions{justify-content:flex-start;min-width:0;flex-wrap:wrap}
 }
 
+
+/* BCI UI standard: retain HR's violet identity and approved visual hierarchy. */
+:root{--bci-gap-1:4px;--bci-gap-2:8px;--bci-gap-3:12px;--bci-gap-4:16px;--bci-small:12px;--bci-label:14px;--bci-target:44px;--bci-motion:140ms}
+.employee-toolbar,.employee-actions,.doc-actions,.ops-period-nav{gap:var(--bci-gap-2)}
+.ui-state{font-size:var(--bci-label);line-height:1.6;color:var(--hr-muted)}
+.ui-state p{margin:0 0 var(--bci-gap-3)}
+.ui-state p[role="alert"]{color:#9d203d}
+.filter-reset{color:#6426a4;font-weight:650;font-size:var(--bci-label)}
+.employee-pager span,.ops-legend{font-size:var(--bci-small)}
+:is(button,a,input,textarea,select,summary):focus-visible{outline:3px solid #7439c9;outline-offset:3px}
+#desktop-nav a:focus-visible{outline-color:#fff}
+button:not(:disabled),.filter-reset,nav a,summary{transition:background-color var(--bci-motion) ease,color var(--bci-motion) ease,border-color var(--bci-motion) ease}
+@media(max-width:900px){
+ #profile,#close,.ops-period-nav button{min-width:var(--bci-target);min-height:var(--bci-target)}
+ #profile{width:var(--bci-target);height:var(--bci-target)}
+ .employee-actions button,.ui-detail summary,.ui-record-detail summary,.org-card-main button,.list-mobile .text-button,.profile-jump,.doc-actions a{min-height:var(--bci-target)}
+ .ui-detail summary,.ui-record-detail summary{padding:12px 0;display:list-item}
+ .doc-actions a{display:flex;align-items:center}
+ #toggle-password{top:auto;bottom:1px;min-height:var(--bci-target);min-width:var(--bci-target)}
+ .password-field input{padding-right:112px}
+}
+@media(max-width:600px){
+ .employee-filters .employee-toolbar:has(.filter-reset) button{grid-column:auto}
+}
+@media(prefers-reduced-motion:reduce){button:not(:disabled),nav a,summary{transition:none!important}}
+
+/* BCI premium visual direction. A dark, violet work header anchors the
+   product; white content surfaces and existing semantic states stay distinct.
+   All data and navigation remain owned by the existing HR client. */
+:root{
+ --hr-hero:#321957;--hr-hero-end:#51278a;--hr-sidebar:#25173c;
+ --hr-on-hero:#fdfaff;--hr-on-hero-muted:#e2d5f5;
+ --hr-workspace:#f4f2f8;--hr-hero-line:#8867b5;--hr-violet:#7439c9;
+ --hr-ink:#251f36;--hr-muted:#625a73
+}
+body:not(.auth-mode){background:var(--hr-workspace)}
+#hr-app .top{background:var(--hr-hero);color:var(--hr-on-hero);border-bottom:1px solid #63468b;box-shadow:none}
+#hr-app .top .identity,#hr-app .top .company{color:var(--hr-on-hero)}
+#hr-app .top .avatar{color:#fff;background:#5a358b;border:1px solid #987abc}
+#hr-app .top .identity .logo,.side-brand>span{background:#fff;border-radius:10px;padding:4px;display:grid;place-items:center}
+#hr-app .top .identity .logo img{width:32px;height:32px}
+#hr-app .top a:focus-visible,#hr-app .top button:focus-visible{outline-color:#fff}
+#hr-app aside{background:var(--hr-sidebar);color:#eee7f7;border:0}
+#hr-app .side-brand strong{color:white}
+#hr-app .side-brand small,#hr-app .nav-group-label,#hr-app .nav-extra{color:#d0c2e1}
+#hr-app aside nav a,#hr-app aside nav a svg{color:#eadff8}
+#hr-app aside nav a:hover{background:#4c2d72}
+#hr-app aside nav a.active{color:white;background:#6538a7;border-left-color:#c3a6fa}
+#hr-app aside nav a.active svg{color:white}
+#hr-app .nav-group-label{font-size:11px;letter-spacing:.06em;font-weight:650}
+#hr-app main{--hr-gutter:28px;max-width:none;padding-top:0}
+#hr-app .heading{margin:0 calc(-1 * var(--hr-gutter)) 24px;padding:28px var(--hr-gutter) 24px;background:linear-gradient(108deg,var(--hr-hero),var(--hr-hero-end));color:var(--hr-on-hero);min-width:0;gap:16px}
+#hr-app .heading>div{min-width:0}
+#hr-app .heading h1{font-size:clamp(28px,3vw,38px);font-weight:750;letter-spacing:-.045em;line-height:1.15;color:var(--hr-on-hero);margin:0 0 8px;overflow-wrap:anywhere}
+#hr-app .heading p{color:var(--hr-on-hero-muted);font-size:14px;line-height:1.5;margin:0}
+#hr-app .heading>.primary{background:#f5edff;color:var(--hr-hero);border:0;padding:12px 20px;min-height:44px;font-weight:700;box-shadow:0 5px 16px #1b113830}
+#hr-app .heading>.primary:hover{background:#fff}
+#hr-app .heading>.primary:focus-visible{outline-color:white}
+#hr-app #notice:not([hidden]){position:relative;top:0;margin:12px 0}
+#hr-app .panel{border-radius:18px;box-shadow:0 5px 18px #38205207}
+#hr-app .panel h2{font-weight:750;letter-spacing:-.027em}
+#hr-app .home-metrics.stats{margin:-24px calc(-1 * var(--hr-gutter)) 24px;padding:0 var(--hr-gutter) 28px;background:linear-gradient(108deg,var(--hr-hero),var(--hr-hero-end));gap:12px;border-radius:0 0 24px 24px;grid-template-columns:1.2fr 1.1fr 1fr 1fr}
+#hr-app .home-metric.stat{position:relative;min-height:154px;background:#4b2b76;border:1px solid #8867b5;color:white;padding:20px;gap:8px;border-radius:18px;box-shadow:none;min-width:0}
+#hr-app .home-metric.stat:nth-child(1){background:#6b38b3}
+#hr-app .home-metric.stat:nth-child(2){background:#5d3496}
+#hr-app .home-metric.stat small{color:#f0e5ff;font-size:13px;font-weight:650;line-height:1.35}
+#hr-app .home-metric.stat strong{color:white;font-size:clamp(30px,3vw,40px);line-height:1.1;letter-spacing:-.04em}
+#hr-app .home-metric.stat:nth-child(-n+2) strong{font-size:clamp(36px,4vw,48px)}
+#hr-app .home-metric.stat span,#hr-app .home-metric.stat .home-ratio-caption{color:#e9ddf9;font-size:12px;line-height:1.4}
+#hr-app .home-metric.stat .home-ratio{color:#b9f0d2;font-weight:700}
+#hr-app .home-metric.warning strong,#hr-app .home-metric.warning span{color:#ffd690}
+#hr-app a.home-metric:hover{border-color:#f0e5ff;background:#633b9b}
+#hr-app a.home-metric:focus-visible{outline-color:#fff}
+#hr-app .home-insight-grid{gap:20px}
+#hr-app .home-composition,#hr-app .home-priorities{min-height:230px;padding:20px}
+#hr-app .home-metric strong,#hr-app .home-priority-number,#hr-app .home-division-ring strong{font-variant-numeric:tabular-nums}
+#hr-app .home-priority-row{grid-template-columns:44px minmax(0,1fr) auto;padding:16px 0;gap:12px}
+#hr-app .home-priority-number{height:44px}
+#hr-app .home-quick-grid{gap:12px}
+#hr-app .home-quick-grid a{background:#f6f3fa;border:0;border-radius:12px;padding:12px}
+#hr-app .employee-filters.panel{padding:16px;margin-bottom:16px}
+#hr-app .employee-toolbar #search{background:#f8f6fb}
+#hr-app .employee-directory .employee-directory-head{align-items:center;gap:12px}
+#hr-app .employee-directory-head .pill{background:#f1eafa;color:#51278a}
+#hr-app .employee-directory .employee-mobile-row{background:white;border-radius:0;padding:16px 0;margin:0;border-bottom:1px solid var(--hr-border)}
+#hr-app .employee-directory .employee-mobile-row:last-child{border-bottom:none}
+#hr-app .employee-directory .employee-mobile-row .person button{font-size:14px;font-weight:750}
+#hr-app .employee-directory .employee-actions{gap:8px}
+#hr-app .employee-directory .employee-actions button{font-size:13px}
+#hr-app .employee-directory .employee-actions button:not(.employee-delete){color:#592a98}
+#hr-app #editor:has(.profile-enterprise){background:var(--hr-workspace);border-radius:22px}
+#hr-app #editor:has(.profile-enterprise) #edit-form{min-width:0;max-width:100%}
+#hr-app #fields:has(.profile-enterprise){grid-template-columns:minmax(0,1fr);min-width:0}
+#hr-app .profile-enterprise,#hr-app .profile-tabs{min-width:0;max-width:100%}
+#hr-app .profile-enterprise .profile-actions{flex-wrap:wrap;min-width:0}
+#hr-app .profile-enterprise .profile-header-card{background:linear-gradient(118deg,#492373,#6a38aa);color:white;border:0;border-radius:18px;padding:20px}
+#hr-app .profile-enterprise .profile-heading h3{color:white;font-size:clamp(22px,2.8vw,28px);letter-spacing:-.035em}
+#hr-app .profile-enterprise .profile-heading p,#hr-app .profile-heading-meta{color:#ecdefb}
+#hr-app .profile-enterprise .profile-heading .initials{background:#f4eaff;color:#51278a}
+#hr-app .profile-enterprise .profile-actions button{background:#f8f2ff;color:#51278a;border-color:#cbb3eb}
+#hr-app .profile-enterprise .profile-actions button.primary{background:white;color:#51278a;border-color:white}
+#hr-app .profile-enterprise .profile-actions button:focus-visible{outline-color:white}
+#hr-app .profile-enterprise .profile-info-card,#hr-app .profile-enterprise .profile-summary-card{border-radius:16px;padding:20px;box-shadow:0 4px 16px #38205207}
+#hr-app .profile-tabs{border-radius:12px}
+#hr-app .profile-tabs button[aria-selected=true]{background:#f3ecfd}
+#hr-app .bottom a.active{background:#6337a3;color:white}
+#hr-app .bottom a{font-weight:650}
+.login-brand{background:linear-gradient(135deg,#321957,#6537a5)}
+@media(min-width:901px){
+ #hr-app .top>.company{display:block;border:0;padding:0;font-size:13px;font-weight:600;color:var(--hr-on-hero-muted)}
+ #hr-app .side-brand{margin-bottom:32px}
+}
+@media(min-width:901px) and (max-width:1100px){
+ #hr-app main{--hr-gutter:20px}
+ #hr-app .home-metrics.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+ #hr-app main{--hr-gutter:16px}
+ #hr-app .heading{padding:20px var(--hr-gutter) 20px;gap:12px}
+ #hr-app .heading h1{font-size:32px}
+ #hr-app .heading p{font-size:14px}
+ #hr-app .home-metrics.stats{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-24px;padding-top:4px;padding-bottom:20px;gap:8px}
+ #hr-app .home-metric.stat{min-height:112px;padding:12px;gap:6px;border-radius:14px}
+ #hr-app .home-metric.stat:nth-child(-n+2){min-height:126px}
+ #hr-app .home-metric.stat small{font-size:12px}
+ #hr-app .home-metric.stat strong{font-size:30px}
+ #hr-app .home-metric.stat:nth-child(-n+2) strong{font-size:38px}
+ #hr-app .home-metric.stat span,#hr-app .home-metric.stat .home-ratio-caption{font-size:12px}
+ #hr-app .home-insight-grid{gap:0}
+ #hr-app .home-composition,#hr-app .home-priorities{min-height:0;padding:16px}
+ #hr-app .home-quick-grid a{padding:10px 8px}
+ #hr-app .employee-directory .employee-directory-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px}
+ #hr-app .employee-directory .employee-directory-head>div{display:grid;justify-items:start;gap:8px}
+ #hr-app .employee-directory-head h2{font-size:18px}
+ #hr-app .profile-enterprise .profile-header-card{padding:16px}
+ #hr-app .profile-enterprise .profile-info-card,#hr-app .profile-enterprise .profile-summary-card{padding:16px}
+}
+@media(max-width:390px){#hr-app .home-metric.stat{padding:10px}#hr-app .home-metric.stat small{font-size:12px}#hr-app .home-metric.stat strong{font-size:30px}#hr-app .home-metric.stat:nth-child(-n+2) strong{font-size:36px}}
+
 </style>
