@@ -25,7 +25,7 @@ function hrAuthBoundEmployee_(row,rows){
 const HR_PORTAL_HEADERS_=['LINK_ID','PORTAL_UID','HR_USER_ID','ACTIVE','CREATED_AT'];
 function hrPortalIdentity_(token){
  if(typeof token!=='string'||token.length>16000||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))throw Error('PORTAL_ACCESS_DENIED');
- let response;try{response=UrlFetchApp.fetch('https://mobile.blueconnect.id/api/hr/identity',{method:'get',headers:{Authorization:'Bearer '+token},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});}catch{throw Error('PORTAL_UNAVAILABLE');}
+ let response;try{response=UrlFetchApp.fetch('https://mobile.blueconnect.id/api/hr/identity',{method:'get',headers:{Authorization:'Bearer '+token,'X-BCI-Policy-Version':'1'},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});}catch{throw Error('PORTAL_UNAVAILABLE');}
  if(response.getResponseCode()===503)throw Error('PORTAL_UNAVAILABLE');
  if(response.getResponseCode()!==200)throw Error('PORTAL_ACCESS_DENIED');
  let d;try{d=JSON.parse(response.getContentText());}catch{throw Error('PORTAL_ACCESS_DENIED');}
@@ -40,7 +40,7 @@ function hrPortalLinks_(create=false){
  return {sheet,rows:values.slice(1)};
 }
 function hrPortalRole_(u,identity){
- if(!u||!hrAuthPublic_(u).active||!['ADMIN','HR','EMPLOYEE','MANAGER','FINANCE'].includes(u[3])||(u[3]==='ADMIN'&&!identity.portalAdmin))throw Error('PORTAL_ACCESS_DENIED');
+ if(!u||!hrAuthPublic_(u).active||!['ADMIN','HR','EMPLOYEE','MANAGER','FINANCE'].includes(u[3])||(u[3]==='ADMIN'&&!identity.portalAdmin)||(identity.requiredRole!==undefined&&identity.requiredRole!==u[3]))throw Error('PORTAL_ACCESS_DENIED');
 }
 function hrAuthPasswordUser_(sh,rows,x,now){
  const email=hrAuthEmail_(x.email),u=rows.find(r=>r[1]===email),cache=CacheService.getScriptCache(),key='hr-login-'+hrAuthDigest_(email),attempts=Number(cache.get(key)||0);
