@@ -37,3 +37,10 @@ test('owner diagnostic sends only synthetic token and never mutates HR data',()=
  f.setUser('not-owner@example.test','owner@example.test');assert.throws(()=>f.c.testHRPortalConnection(),/OWNER_REQUIRED/);assert.equal(calls,0);
  f.setUser('owner@example.test');f.c.testHRPortalConnection();assert.equal(calls,1);assert.equal(scopeChecks,1);assert.match(f.logs.at(-1),/HTTP 401/);assert(!f.sheets.Portal_HR_Links);
 });
+test('HR new employee grant requires exact active NIP and email; no new employee record or password',()=>{const f=authFixture(),salt='a'.repeat(64),pw='Synthetic-123';assert(f.auth('authSetup',{code:f.code,name:'Admin HR',email:'admin@example.test',salt,proof:proof(pw,salt)}).ok);
+ const grant={grantId:'44444444-4444-4444-8444-444444444444',role:'EMPLOYEE',email:'new@example.test',name:'Pegawai Contoh',nip:'BCI-2026-0001'};
+ let identity={audience:'blueconnect-hr',uid:'new-hr',portalAdmin:false,requiredRole:'EMPLOYEE',expiresAt:Math.floor(f.c.Date.now()/1000)+300,profileProvision:grant};
+ f.c.UrlFetchApp={fetch:()=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify(identity)})};const login=()=>f.auth('authPortalLogin',{portalToken:'a.b.c'});assert.equal(login().error,'PORTAL_LINK_REQUIRED');
+ const sh=f.sheets.HR_Pegawai,header=sh.rows[0],row=header.map(h=>({ID:'EMP-TEST-1',NIP:grant.nip,EMAIL:grant.email,NAMA:'Pegawai Contoh',AKTIF:true})[h]??'');sh.rows.push(row);
+ const r=login();assert(r.ok,r.error);assert.equal(r.result.user.employeeId,'EMP-TEST-1');assert.equal(login().result.user.id,r.result.user.id);assert.equal(sh.rows.length,2);assert.equal(f.auth('authLogin',{email:grant.email,proof:'b'.repeat(64)}).error,'INVALID_CREDENTIALS');
+ identity.requiredRole='MANAGER';assert.equal(login().error,'PORTAL_ACCESS_DENIED');});
