@@ -17,3 +17,22 @@ test('missing and open date fields are not inferred; label indefinite employment
  assert.equal(c.contractStatus({MULAI_PADA:'2026-01-01',JENIS_KONTRAK:'PKWTT'},'2026-12-27','2027-01-26'),'Aktif (tanpa akhir)');
  assert.equal(c.contractStatus({MULAI_PADA:'2026-01-01',JENIS_KONTRAK:'PKWT'},'2026-12-27','2027-01-26'),'Tanpa tanggal akhir');
 });
+
+test('bulk dashboard groups contracts once, shares date snapshot, and matches individual overview',()=>{
+ const employees=Array.from({length:30},(_,i)=>({ID:'p'+i,NAMA:'Uji '+i,AKTIF:i%7!==0}));
+ const records=employees.flatMap(e=>[
+  {ID:e.ID+'old',PEGAWAI_ID:e.ID,MULAI_PADA:'2025-01-01',BERAKHIR_PADA:'2025-12-31'},
+  {ID:e.ID+'new',PEGAWAI_ID:e.ID,MULAI_PADA:'2026-01-01',BERAKHIR_PADA:'2027-01-26'},
+  {ID:e.ID+'fix',KOREKSI_DARI:e.ID+'new',PEGAWAI_ID:e.ID,MULAI_PADA:'2026-01-01',BERAKHIR_PADA:'2027-02-26'},
+  {ID:e.ID+'future',PEGAWAI_ID:e.ID,MULAI_PADA:'2027-03-01',BERAKHIR_PADA:''}
+ ]);
+ const c=client(records);c.data.employees=employees;
+ const expected=employees.filter(e=>e.AKTIF!==false).map(e=>({employee:e,...c.contractOverview(e.ID)}));
+ let dateCalls=0,rowReads=0;
+ c.dateCalls=()=>{dateCalls++;return {today:'2026-12-27',until:'2027-01-26'};};
+ vm.runInContext('contractDates=dateCalls',c);
+ c.data.contracts=new Proxy(records,{get(target,key,recv){if(typeof key==='string'&&/^\d+$/.test(key))rowReads++;return Reflect.get(target,key,recv);}});
+ const actual=c.contractDashboard();
+ assert.equal(JSON.stringify(actual),JSON.stringify(expected));
+ assert.equal(dateCalls,1);assert.equal(rowReads,records.length);
+});
