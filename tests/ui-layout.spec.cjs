@@ -179,16 +179,16 @@ for(const [width,role] of [[360,'HR'],[1366,'ADMIN']])test('employee directory, 
  await page.locator('#employee-status').selectOption('Aktif');await expect(page.locator('#employees .employee-directory-head')).toContainText('2 tercatat');await noOverflow(page);
  const download=page.waitForEvent('download');await page.locator('#employee-export').click();expect((await download).suggestedFilename()).toBe('daftar-pegawai.csv');
  await page.locator('#employees [data-edit="emp1"]:visible').first().click();await expect(page.locator('#editor .profile-enterprise')).toBeVisible();
- await expect(page.locator('#profile-tab-main')).toHaveAttribute('aria-selected','true');await expect(page.locator('#profile-panel-main')).toContainText('UJI-001');
+ await expect(page.locator('#profile-tab-main')).toHaveAttribute('aria-selected','true');await expect(page.locator('#profile-panel-main')).toContainText('UJI-001');expect(calls).not.toContain('employmentHistory');
  await expect(page.locator('#profile-panel-contracts')).toBeHidden();await page.locator('#profile-panel-main [data-profile-jump="documents"]').click();
  await expect(page.locator('#profile-panel-documents')).toBeVisible();await expect(page.locator('#upload-profile')).toBeVisible();
  await page.locator('#profile-tab-contracts').click();await expect(page.locator('#add-contract')).toBeVisible();await expect(page.locator('#profile-panel-documents')).toBeHidden();
- await page.locator('#profile-tab-history').click();await expect(page.locator('#employment-history-content')).toContainText('Belum ada mutasi tercatat');
+ await page.locator('#profile-tab-history').click();await expect(page.locator('#employment-history-content')).toContainText('Belum ada mutasi tercatat');expect(calls.filter(x=>x==='employmentHistory')).toHaveLength(1);await page.locator('#profile-tab-main').click();await page.locator('#profile-tab-history').click();expect(calls.filter(x=>x==='employmentHistory')).toHaveLength(1);
  await expect(page.locator('#editor .profile-actions')).toContainText('Edit pegawai');if(role==='ADMIN')await expect(page.locator('#editor .profile-actions')).toContainText('Atur penghasilan');else await expect(page.locator('#editor .profile-actions')).not.toContainText('Atur penghasilan');
  await page.locator('#profile-tab-main').click();await noOverflow(page);await snap(page,info,'profil-pegawai');await page.locator('#close').click();
  await page.evaluate(()=>location.hash='organization');await expect(page.locator('#organization .org-chart-scroll')).toBeVisible();await expect(page.locator('#organization .org-chart-scroll [data-edit="emp1"]')).toBeVisible();
  await expect(page.locator('#organization .org-chart-scroll .org-branch .org-branch [data-edit="emp2"]')).toBeVisible();await noOverflow(page);await snap(page,info,'bagan-org');
- await page.locator('#organization .org-chart-scroll [data-edit="emp2"]').click();await expect(page.locator('#editor .profile-heading')).toContainText('Nama Pegawai Contoh');await page.locator('#profile-tab-employment').click();await expect(page.locator('#profile-panel-employment')).toContainText('Andi Contoh');await page.locator('#close').click();
+ await page.locator('#organization .org-chart-scroll [data-edit="emp2"]').click();await expect(page.locator('#editor .profile-heading')).toContainText('Nama Pegawai Contoh');await page.locator('#profile-tab-employment').click();await expect(page.locator('#profile-panel-employment')).toContainText('Andi Contoh');await page.locator('#close').click();expect(calls.filter(x=>x==='employmentHistory')).toHaveLength(1);
  expect(calls.filter(x=>x==='bootstrap')).toHaveLength(1);expect(calls).not.toContain('saveEmployee');expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
 
