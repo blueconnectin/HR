@@ -25,7 +25,7 @@ function hrAuthBoundEmployee_(row,rows){
 const HR_PORTAL_HEADERS_=['LINK_ID','PORTAL_UID','HR_USER_ID','ACTIVE','CREATED_AT'];
 function hrPortalIdentity_(token){
  if(typeof token!=='string'||token.length>16000||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))throw Error('PORTAL_ACCESS_DENIED');
- let response;try{response=UrlFetchApp.fetch('https://mobile.blueconnect.id/api/hr/identity',{method:'get',headers:{Authorization:'Bearer '+token,'X-BCI-Policy-Version':'1'},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});}catch{throw Error('PORTAL_UNAVAILABLE');}
+ let response;try{response=UrlFetchApp.fetch('https://mobile.blueconnect.id/api/hr/identity',{method:'get',headers:{Authorization:'Bearer '+token,'X-BCI-Policy-Version':'1','X-BCI-Profile-Version':'1'},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});}catch{throw Error('PORTAL_UNAVAILABLE');}
  if(response.getResponseCode()===503)throw Error('PORTAL_UNAVAILABLE');
  if(response.getResponseCode()!==200)throw Error('PORTAL_ACCESS_DENIED');
  let d;try{d=JSON.parse(response.getContentText());}catch{throw Error('PORTAL_ACCESS_DENIED');}
@@ -63,6 +63,41 @@ function hrAuthIssue_(sh,u,now,linkId=''){
  hrAuthAudit_(u[0],linkId?'LOGIN_HR_BCI':'LOGIN_HR',u[0]);
  return {user:hrAuthPublic_(u),sessionToken:token};
 }
+// Explicit new-profile intent comes only from the verified BCI identity response.
+function hrProvisionProfile_(sh,rows,identity,now){
+ const grant=identity.profileProvision;
+ if(!grant||typeof grant.grantId!=='string'||!/^[-a-f0-9]{36}$/.test(grant.grantId)||!["HR", "EMPLOYEE", "MANAGER", "FINANCE"].includes(grant.role)||grant.role!==identity.requiredRole||identity.expiresAt<=Math.floor(now/1000))throw Error('PORTAL_LINK_REQUIRED');
+ const email=hrAuthEmail_(grant.email),name=String(grant.name||'').trim(),id='HRU-BCI-'+grant.grantId;
+ if(!name||name.length>100||/^[=+@-]/.test(email)||/[\r\n\x00-\x1f]/.test(name))throw Error('PORTAL_LINK_REQUIRED');
+ const marker=hrAuthDigest_('portal-provision:'+grant.grantId+':'+identity.uid);
+ const links=hrPortalLinks_();
+ // Do not resurrect revoked links or silently take over an existing native record.
+ if(links.rows.some(r=>r[1]===identity.uid||r[2]===id))throw Error('PORTAL_LINK_REQUIRED');
+ const matches=rows.filter(r=>r[0]===id||String(r[1]||'').trim().toLowerCase()===email);
+ if(matches.length>1)throw Error('PORTAL_LINK_CONFLICT');
+ const existing=matches[0];
+ if(existing&&(existing[0]!==id||existing[1]!==email||existing[3]!==grant.role||!hrAuthPublic_(existing).active||!hrAuthEqual_(existing[6],marker)))throw Error('PORTAL_LINK_REQUIRED');
+
+ let employeeId='';
+ if(hrAuthPortalRole_(grant.role)){
+  if(typeof grant.nip!=='string'||!/^BCI-\d{4}-\d{4}$/.test(grant.nip))throw Error('PORTAL_LINK_REQUIRED');
+  const matches=hrRows_('HR_Pegawai').filter(e=>e.NIP===grant.nip&&String(e.EMAIL||'').trim().toLowerCase()===email&&(e.AKTIF===true||e.AKTIF===1));
+  if(matches.length!==1||!/^[-\w]{1,80}$/.test(matches[0].ID))throw Error('PORTAL_LINK_REQUIRED');
+  employeeId=matches[0].ID;
+  if(rows.some(r=>r!==existing&&hrAuthPortalRole_(r[3])&&r[12]===employeeId)||existing&&existing[12]!==employeeId)throw Error('PORTAL_LINK_REQUIRED');
+  hrEnsureColumns_('HR_Akun',HR_AUTH_HEADERS_,['PEGAWAI_ID']);
+ }else if(grant.nip)throw Error('PORTAL_LINK_REQUIRED');
+ const header=sh.users.getDataRange().getValues()[0]||[];
+ if(HR_AUTH_HEADERS_.some((h,i)=>header[i]!==h))throw Error('PORTAL_LINK_CONFLICT');
+ let u=existing;
+ if(!u){u=[id,email,"'"+name,grant.role,true,hrAuthRandom_(),marker,1,0,0,new Date(),new Date(),...(hrAuthPortalRole_(grant.role)?[employeeId]:[])];sh.users.appendRow(u);rows.push(u);}
+ hrPortalRole_(u,identity);
+ if(hrAuthPortalRole_(u[3]))hrAuthBoundEmployee_(u,rows);
+ const binding=['LINK-'+Utilities.getUuid(),identity.uid,id,true,new Date()];
+ hrPortalLinks_(true).sheet.appendRow(binding);
+ hrAuthAudit_(id,'PROVISION_BCI_PROFILE',id);
+ return {u,binding};
+}
 function hrPortalExchange_(sh,rows,x,identity,now,link){
  if(identity.expiresAt<=Math.floor(now/1000))throw Error('PORTAL_ACCESS_DENIED');
  let active=hrPortalLinks_().rows.filter(r=>r[3]===true);
@@ -77,7 +112,7 @@ function hrPortalExchange_(sh,rows,x,identity,now,link){
   binding=uidMatches[0];
   if(!binding){binding=['LINK-'+Utilities.getUuid(),identity.uid,u[0],true,new Date()];hrPortalLinks_(true).sheet.appendRow(binding);hrAuthAudit_(u[0],'LINK_HR_BCI',u[0]);}
  }else{
-  binding=uidMatches[0];if(!binding)throw Error('PORTAL_LINK_REQUIRED');
+  binding=uidMatches[0];if(!binding){const prepared=hrProvisionProfile_(sh,rows,identity,now);u=prepared.u;binding=prepared.binding;active.push(binding);}
   const sameNative=active.filter(r=>r[2]===binding[2]);if(sameNative.length!==1)throw Error('PORTAL_LINK_CONFLICT');
   const matches=rows.filter(r=>r[0]===binding[2]);if(matches.length!==1)throw Error('PORTAL_ACCESS_DENIED');u=matches[0];hrPortalRole_(u,identity);
  }
