@@ -370,7 +370,7 @@ for(const width of [320,360,390,768,900,1024,1440])test('Refined HR login form f
  });
  try{
   await page.goto('https://hr.test/',{waitUntil:'domcontentloaded'});await started;
-  await expect(page.locator('#login-submit')).toBeDisabled();await expect(page.locator('#login-submit')).toHaveText('Memeriksa sesi…');
+  await expect(page.locator('#login-submit')).toBeDisabled();await expect(page.locator('#login-submit')).toHaveText('Masuk');
   await expect(page.getByRole('heading',{name:'Masuk ke HR'})).toBeVisible();await noOverflow(page);if(width<=900){expect((await page.locator('.login-brand').boundingBox()).height).toBeLessThanOrEqual(100);expect(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+2)).toBe(true);}
   releaseSession();await expect(page.locator('#login-submit')).toBeEnabled();await expect(page.locator('#login-submit')).toHaveText('Masuk');await expect(page.locator('#setup-toggle')).toBeHidden();
   await expect(page.getByRole('link',{name:'Masuk dengan Akun BCI'})).toHaveAttribute('href','https://mobile.blueconnect.id/account.html#hr');

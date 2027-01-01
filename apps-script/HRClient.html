@@ -38,7 +38,7 @@ async function startupRequest(action,p={}){
 }
 async function start(){
  const generation=authGeneration,attempt=loginAttempt,submit=$('#login-submit');let needsConfig=false;
- submit.disabled=true;submit.textContent='Memeriksa sesi…';
+ submit.disabled=true;submit.textContent='Masuk';
  try{
   let me;try{me=await startupRequest('appStart',{lite:HR_LIGHT_MODE&&!['employees','documents'].includes(route)});}
   catch(e){if(['AKSI_TIDAK_VALID','ADMIN_REQUIRED'].includes(e.message))me=await startupRequest('authMe');else throw e;}
