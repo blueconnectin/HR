@@ -823,4 +823,26 @@ body.auth-mode{background:#f3eff8;min-height:100svh;display:grid;place-items:cen
 #fields .regular-select-tools{margin-bottom:4px}
 #fields .regular-select-tools button{padding:7px 10px}
 @media(max-width:480px){#hr-app #editor #fields:has(.regular-fieldset){gap:8px}#fields .regular-week{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#hr-app #employees .employee-card-footer{flex-wrap:wrap}
+#hr-app #employees .employee-card .directory-kind{flex:1 1 52px}
+#hr-app #employees .employee-card .directory-actions{flex:0 1 auto;min-width:0;flex-wrap:wrap;gap:3px}
+#hr-app #employees .employee-card .directory-actions .employee-view-profile{background:#eee7fa;padding:5px 8px;font-weight:650;white-space:nowrap}
+/* Optional documents in the employee form; reuse the existing violet inputs and panels. */
+#fields .employee-documents{display:grid;gap:10px;min-width:0}
+#fields .employee-documents p{margin:0}
+#employee-doc-list{display:grid;gap:10px;min-width:0}
+#fields .employee-doc-row{border:1px solid #e0d9ec;background:#faf8fd;border-radius:12px;padding:12px;display:grid;gap:9px;min-width:0}
+#fields .employee-doc-row-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+#fields .employee-doc-picker{position:relative;display:flex;align-items:center;gap:8px;padding:6px;margin-top:6px;min-width:0;overflow:hidden;background:#fff;border:1px solid #ddd2ea;border-radius:9px}
+#fields .employee-doc-picker:focus-within{outline:2px solid #8b49cf;outline-offset:2px}
+#fields .employee-doc-picker [data-doc-file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0;padding:0}
+#fields .employee-doc-picker:has(input:disabled){opacity:.65}
+#fields .employee-doc-pick-button{flex:none;background:#eee7fa;color:#5c2b9d;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600}
+#fields [data-doc-filename]{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;min-width:0}
+#fields .employee-doc-row [data-doc-remove]{font-size:12px;min-height:36px;padding:7px 10px;white-space:nowrap}
+#fields .employee-doc-add{justify-self:start}
+#fields .employee-doc-expiry{font-size:12px;color:#665773}
+#fields .employee-doc-expiry label{margin-top:8px}
+#fields .employee-doc-state{font-size:12px;font-weight:600;color:#6b38b3}
+#fields #employee-doc-progress{background:#f1eafa;border-radius:8px;padding:10px;font-size:13px;color:#4f2886}
 </style>

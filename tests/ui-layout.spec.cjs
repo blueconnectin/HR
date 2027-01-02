@@ -16,6 +16,8 @@ case'leaveRead':return {types:[],records:[],balances:[],year:2026};
 case'payrunRead':return {period:body.period||month,total:{gross:150000000,deductions:5000000,net:145000000},records:[{ID:'run1',STATUS:'SUBMITTED',REVISI:1,snapshot:{name:'Pegawai Contoh',net:145000000},CATATAN_TINDAKAN:'Fixture pengujian'}],assignments:[]};
 case'kpiRead':return {periodId:'p1',periods:[{ID:'p1',NAMA:'Evaluasi akhir tahun contoh',AKTIF:true,MULAI_PADA:'2026-12-01',SAMPAI_PADA:day}],records:[{ID:'k1',STATUS:'PLAN',REVISI:1,snapshot:{name:'Pegawai Contoh',total:null}}]};
 case'dashboardRead':return {period:body.period||month,today:day,until:'2027-01-26',headcount:{total:2,active:2,inactive:0,withoutManager:1,divisions:[{label:'Operasional',count:2}],statuses:[{label:'Kontrak',count:2}]},contracts:{active:1,expiring:1,expired:0,future:0,missing:1,review:0},documents:{requiredRules:3,requiredChecks:6,missingRequired:1,needsReviewRequired:0,expiringRequired:1,expiredDocuments:0,expiringDocuments:1},attendance:{scheduled:20,complete:18,partial:1,notRecorded:1,lateRecorded:2,lateMeasured:20},leave:{overlaps:1,states:[{label:'PENDING',count:1}]},kpi:{evaluations:1,states:[{label:'PLAN',count:1}],finalCount:0,meanScore:null},...(role==='ADMIN'?{payroll:{records:2,finalCount:1,gross:150000000,deductions:5000000,net:145000000,states:[{label:'FINALIZED',count:1}]}}:{})};
+case'saveEmployee':return {ok:true,id:body.ID||'empNew'};
+case'uploadDocument':return {ok:true,id:'doc-'+body.requestId};
 case'employeePhotoRead':return {photos:(body.ids||[]).map(id=>({id,version:0}))};
 case'employeePhotoSave':case'employeePhotoRemove':return {ok:true,id:body.ID,version:body.expectedVersion+1};
 case'employmentHistory':return {history:[]};
@@ -325,7 +327,8 @@ for(const width of [360,390,768,1024,1101,1280,1440])test('Refined employee dire
  const {errors,calls,unexpected}=await mount(page,'ADMIN',directoryOverrides);
  await go(page,'employees');await expect(page.locator('#employees .employee-directory-head')).toContainText('5 tercatat');
  await expect(page.locator('#employees .directory-identity:visible')).toHaveCount(5);
- await expect(page.locator('#employees .directory-actions button:visible')).toHaveCount(10);
+ await expect(page.locator('#employees .directory-actions button:visible')).toHaveCount(15);
+ for(const action of ['data-open-profile','data-edit-employee','data-archive-employee'])await expect(page.locator('#employees .directory-actions ['+action+']:visible')).toHaveCount(5);
  const directory=page.locator('#employees .directory-refined');await expect(directory.locator('#search')).toBeVisible();await expect(directory.locator('.employee-card')).toHaveCount(5);
  expect(await directory.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  for(const row of await page.locator('#employees .employee-card:visible').all()){
@@ -495,4 +498,39 @@ for(const width of [430,1366])test('employee combined startup displays own porta
  const {calls,errors,unexpected}=await mount(page,'EMPLOYEE',{appStart:(r,b)=>({...r,portal:response('portalRead',b,'EMPLOYEE')})});
  await expect(page.locator('#portal')).toContainText('Pegawai Contoh');
  expect(calls).toEqual(['appStart']);expect(errors).toEqual([]);expect(unexpected).toEqual([]);await noOverflow(page);
+});
+async function fillNewEmployee(page){
+ await go(page,'employees');await page.locator('#add').click();
+ await page.locator('[name=NAMA]').fill('Pegawai Dokumen Uji');await page.locator('[name=DIVISI_ID]').selectOption('d1');await page.locator('[name=JABATAN_ID]').selectOption('j1');await page.locator('[name=TANGGAL_MASUK]').fill('2026-12-01');await page.locator('[name="profile.JENIS_KONTRAK"]').selectOption('PKWT');
+}
+const syntheticPDF={name:'KTP-uji.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n% synthetic fixture\n%%EOF')};
+for(const width of [430,1366])test('inline employee documents optional, private upload and idempotent partial retry '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});let employee=null,uploads=[],saved=0,fail=true;
+ const {calls,errors,unexpected}=await mount(page,'ADMIN',{bootstrap:r=>({...r,storageReady:true,employees:employee?[...demo.employees,employee]:demo.employees,documents:uploads.filter(x=>x.ok).map(x=>({ID:x.requestId,PEGAWAI_ID:'empNew',NAMA:x.NAMA,JENIS:x.JENIS,MANAGED_UPLOAD:true,UKURAN_BYTES:20}))}),saveEmployee:(r,b)=>{saved++;expect(b.base64).toBeUndefined();expect(b.employeeDocumentBatch).toBeUndefined();employee={...b,ID:'empNew',NIP:'BCI-2026-0099',AKTIF:true,REVISI:1};return r;},uploadDocument:(r,b)=>{const ok=b.JENIS==='KTP'||!fail;uploads.push({...b,ok});if(!ok){fail=false;return {error:'HR_API_UNAVAILABLE'};}return r;}});
+ await fillNewEmployee(page);await expect(page.locator('#employee-documents')).toBeVisible();await expect(page.locator('[data-doc-kind]').first()).toHaveValue('KTP');
+ await page.locator('[data-doc-file]').first().setInputFiles(syntheticPDF);await page.locator('#employee-doc-add').click();await page.locator('[data-doc-kind]').nth(1).fill('Ijazah');
+ await page.locator('[data-doc-file]').nth(1).setInputFiles({...syntheticPDF,name:'Ijazah-uji.pdf'});
+ await page.locator('#save').scrollIntoViewIfNeeded();await page.evaluate(()=>document.activeElement?.blur());await page.screenshot({path:info.outputPath('inline-documents-preview.png'),animations:'disabled'});await noOverflow(page);
+ await page.locator('#save').click();await expect(page.locator('#form-error')).toContainText('Data pegawai sudah tersimpan');await expect(page.locator('#save')).toHaveText('Ulangi unggahan');await expect(page.locator('[name=NAMA]')).toBeDisabled();expect(saved).toBe(1);expect(uploads).toHaveLength(2);expect(uploads[0].PEGAWAI_ID).toBe('empNew');expect(uploads[1].PEGAWAI_ID).toBe('empNew');expect(uploads[0].mime).toBe('application/pdf');
+ page.once('dialog',d=>d.dismiss());await page.locator('#close').click();await expect(page.locator('#editor')).toBeVisible();
+ await page.locator('#save').click();await expect(page.locator('#editor')).toContainText('Pegawai Dokumen Uji');await expect.poll(()=>uploads.length).toBe(3);expect(saved).toBe(1);expect(uploads[2].requestId).toBe(uploads[1].requestId);expect(uploads.filter(x=>x.JENIS==='KTP')).toHaveLength(1);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+test('invalid inline document stops before saving employee, empty default KTP does not block',async({page})=>{
+ let saved=0;const {calls,errors,unexpected}=await mount(page,'HR',{bootstrap:r=>({...r,storageReady:true}),saveEmployee:r=>{saved++;return r;}});
+ await fillNewEmployee(page);await page.locator('[data-doc-file]').first().setInputFiles({name:'invalid.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a PDF')});
+ await page.locator('#save').click();await expect(page.locator('#form-error')).not.toBeEmpty();expect(saved).toBe(0);expect(calls).not.toContain('uploadDocument');
+ await page.locator('[data-doc-file]').first().setInputFiles([]);await page.locator('#save').click();await expect.poll(()=>saved).toBe(1);expect(calls).not.toContain('uploadDocument');expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+test('edit employee retains existing documents, private attachment and expiry use existing employee id',async({page})=>{
+ let uploaded;const {errors,unexpected}=await mount(page,'ADMIN',{bootstrap:r=>({...r,storageReady:true,documents:[{ID:'old',PEGAWAI_ID:'emp1',NAMA:'KTP lama',JENIS:'KTP',MANAGED_UPLOAD:true}]}),uploadDocument:(r,b)=>{uploaded=b;return r;}});
+ await go(page,'employees');await page.locator('[data-edit-employee="emp1"]:visible').click();await expect(page.locator('#employee-documents')).toContainText('Sudah tersimpan: KTP');
+ await page.locator('[data-doc-kind]').first().fill('NPWP');await page.locator('[data-doc-file]').first().setInputFiles({...syntheticPDF,name:'NPWP-uji.pdf'});await page.locator('.employee-doc-expiry summary').first().click();await page.locator('[data-doc-expiry]').first().fill('2027-12-31');
+ await page.locator('#save').click();await expect.poll(()=>uploaded?.PEGAWAI_ID).toBe('emp1');expect(uploaded.BERLAKU_SAMPAI).toBe('2027-12-31');expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+for(const width of [360,1366])test('clear employee profile button reopens profile and resets dialog position '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});const {errors,unexpected}=await mount(page,'HR',{bootstrap:r=>({...r,storageReady:true})});await go(page,'employees');
+ const button=page.locator('[data-open-profile="emp1"]');await expect(button).toHaveText('Lihat profil');await noOverflow(page);await page.screenshot({path:info.outputPath('profile-button.png'),animations:'disabled'});
+ await button.click();await expect(page.locator('#form-title')).toHaveText('Profil pegawai');await expect(page.locator('.profile-heading h3')).toHaveText('Andi Contoh');
+ await page.locator('#editor').evaluate(el=>el.scrollTop=el.scrollHeight);await page.locator('#close').click();
+ await button.click();await expect(page.locator('#form-title')).toHaveText('Profil pegawai');expect(await page.locator('#editor').evaluate(el=>el.scrollTop)).toBe(0);await expect(page.locator('.profile-heading h3')).toBeVisible();await noOverflow(page);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
 });
