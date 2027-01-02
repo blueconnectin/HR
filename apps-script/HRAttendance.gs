@@ -32,13 +32,13 @@ function hrAttendancePublic_(r){
 function hrAttendanceRead_(p){
  const from=hrDate_(p.from),to=hrDate_(p.to);if(!from||!to||from>to||(Date.parse(to)-Date.parse(from))/86400000>30)throw Error('RENTANG_ABSENSI_TIDAK_VALID');
  const rows=hrAttendanceLatest_(hrAttendanceTable_('HR_Absensi',HR_ATTENDANCE_HEADERS_));
- return {shifts:hrAttendanceTable_('HR_Shift',HR_SHIFT_HEADERS_),records:rows.filter(r=>r.TANGGAL>=from&&r.TANGGAL<=to).map(hrAttendancePublic_)};
+ return {evidencePolicy:hrAttendanceEvidencePolicy_(),shifts:hrAttendanceTable_('HR_Shift',HR_SHIFT_HEADERS_),records:rows.filter(r=>r.TANGGAL>=from&&r.TANGGAL<=to).map(hrAttendancePublic_)};
 }
 function hrAttendanceHistory_(p){
  if(!/^[\w-]{1,80}$/.test(p.PEGAWAI_ID||'')||!hrDate_(p.TANGGAL))throw Error('DATA_TIDAK_VALID');
  return {history:hrAttendanceTable_('HR_Absensi',HR_ATTENDANCE_HEADERS_).filter(r=>r.PEGAWAI_ID===p.PEGAWAI_ID&&r.TANGGAL===p.TANGGAL).sort((a,b)=>Number(b.REVISI)-Number(a.REVISI)).map(hrAttendancePublic_)};
 }
-function hrAttendanceSave_(p,actor,fingerprintOverride){
+function hrAttendanceSave_(p,actor,fingerprintOverride,beforeAppend){
  if(typeof p.requestId!=='string'||!/^[a-f0-9-]{20,80}$/.test(p.requestId))throw Error('REQUEST_ID_TIDAK_VALID');
  const date=hrDate_(p.TANGGAL);if(!date||!p.PEGAWAI_ID||!p.SHIFT_ID)throw Error('LENGKAPI_ABSENSI');
  const rows=hrAttendanceTable_('HR_Absensi',HR_ATTENDANCE_HEADERS_),fingerprint=fingerprintOverride||Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([actor,p.PEGAWAI_ID,date,p.SHIFT_ID,p.MASUK||'',p.PULANG||'',p.CATATAN||'',p.ALASAN_KOREKSI||'',p.REVISI,p.SHIFT_REVISI])));
@@ -57,5 +57,6 @@ function hrAttendanceSave_(p,actor,fingerprintOverride){
  if((changedRecorded||(out&&out.slice(0,10)===next&&shift.SELESAI>shift.MULAI))&&!reason)throw Error('ALASAN_KOREKSI_WAJIB');
  const row={ID:Utilities.getUuid(),PEGAWAI_ID:p.PEGAWAI_ID,TANGGAL:date,SHIFT_ID:shift.ID,SHIFT_NAMA:shift.NAMA,MULAI:"'"+shift.MULAI,SELESAI:"'"+shift.SELESAI,TOLERANSI_MENIT:shift.TOLERANSI_MENIT,MASUK:inside?"'"+inside:'',PULANG:out?"'"+out:'',CATATAN:note,REVISI:(old?Number(old.REVISI):0)+1,DICATAT_PADA:new Date().toISOString(),AKTOR:actor,REQUEST_ID:p.requestId,FINGERPRINT:fingerprint,ALASAN_KOREKSI:reason};
  // One append-only row is the authoritative record, including audit details. No separate mutable timesheet.
+ if(beforeAppend)beforeAppend();
  hrEnsureColumns_('HR_Absensi',HR_ATTENDANCE_HEADERS_,[]).appendRow(HR_ATTENDANCE_HEADERS_.map(h=>row[h]===undefined?'':row[h]));hrFlush_();return {ok:true,id:row.ID};
 }

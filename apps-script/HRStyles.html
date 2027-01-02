@@ -771,4 +771,29 @@ body.auth-mode{background:#f3eff8;min-height:100svh;display:grid;place-items:cen
 }
 @media(prefers-reduced-motion:reduce){.login-refined #login-submit:disabled::before{animation:none}.login-refined #login-submit{transition:none}}
 
+
+/* Compact evidence flow; distinct from the main HR layout and private by default. */
+.attendance-evidence-dialog{width:min(calc(100% - 24px),460px);max-height:calc(100dvh - 32px);border:1px solid #ded2ed;border-radius:20px;padding:20px;background:#fff;color:#30243e;box-shadow:0 20px 65px #21133533;overflow:auto}
+.attendance-evidence-dialog::backdrop{background:#23143580}
+.evidence-dialog-head,.evidence-steps section,.attendance-evidence-settings{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.evidence-dialog-head h2{font-size:21px;font-weight:600;margin:0}
+.attendance-evidence-dialog button,.attendance-evidence-settings button{min-height:44px;cursor:pointer}
+.evidence-intro{margin:16px 0;padding:14px;background:#f5effb;border-radius:12px;display:grid;gap:4px}
+.evidence-intro strong,.evidence-steps strong{font-size:15px}
+.evidence-intro span,.evidence-steps p,.evidence-privacy,.evidence-review-row p{color:#61576d;font-size:13px;margin:4px 0;line-height:1.5;overflow-wrap:anywhere}
+.evidence-steps section{padding:12px 0;border-bottom:1px solid #e7deef}
+.evidence-steps section>div{min-width:0}
+#evidence-camera{white-space:nowrap;flex-shrink:0;padding-inline:12px}
+.evidence-camera-frame{margin:12px auto;max-width:300px;border-radius:14px;overflow:hidden;background:#21182e}
+.evidence-camera-frame video,.evidence-camera-frame img,.evidence-review-row img{width:100%;max-height:300px;object-fit:contain;display:block}
+.evidence-camera-frame video[hidden],.evidence-camera-frame img[hidden],.evidence-camera-frame[hidden],.evidence-review-row img[hidden]{display:none}
+#evidence-capture,#evidence-submit{width:100%;margin-top:10px;min-height:46px}
+#evidence-submit{background:#7439c9;border:0;color:white;border-radius:10px;font-weight:600}
+#evidence-submit:disabled{opacity:.5;cursor:default}
+#evidence-error{color:#a32645;font-size:13px;overflow-wrap:anywhere}
+.attendance-evidence-settings{padding:12px 14px;margin:12px 0;border:1px solid #e5dbee;border-radius:12px;background:#faf7fd}
+.attendance-evidence-settings small{display:block;color:#675970;font-size:12px;margin-top:4px}
+.attendance-evidence-note{font-size:13px;color:#592a98;background:#f5effb;padding:10px;border-radius:10px}
+.evidence-review-row{margin:12px 0;border-bottom:1px solid #e5dbee;padding:10px 0;overflow-wrap:anywhere}
+.evidence-review-row img{border-radius:12px;margin-top:10px}
 </style>
