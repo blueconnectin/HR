@@ -796,4 +796,31 @@ body.auth-mode{background:#f3eff8;min-height:100svh;display:grid;place-items:cen
 .attendance-evidence-note{font-size:13px;color:#592a98;background:#f5effb;padding:10px;border-radius:10px}
 .evidence-review-row{margin:12px 0;border-bottom:1px solid #e5dbee;padding:10px 0;overflow-wrap:anywhere}
 .evidence-review-row img{border-radius:12px;margin-top:10px}
+
+.regular-hours-panel{margin-bottom:16px}
+.regular-hours-main{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 0 4px}
+.regular-hours-main>strong{font-size:clamp(24px,4vw,32px);font-weight:600;letter-spacing:-.04em}
+.regular-hours-main>small,.regular-days{color:var(--muted,#64748b)}
+.regular-summary{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+.regular-summary>span{padding:10px 12px;background:#f4f0ff;border-radius:10px;color:#4c287f;font-size:13px}
+.regular-summary strong{font-weight:600;font-size:16px}
+.regular-fieldset{min-width:0;border:1px solid #ddd6ee;border-radius:12px;padding:12px;margin:0}
+.regular-fieldset legend{padding:0 5px;font-weight:600}
+.regular-week{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px}
+#fields .regular-choice,#fields .regular-person{display:flex;align-items:center;gap:8px;font-size:14px;min-width:0}
+#fields .regular-choice{background:#f8f6fd;border:1px solid #e5deef;border-radius:8px;padding:8px}
+#fields .regular-choice input,#fields .regular-person input{width:18px;height:18px;min-height:0;flex:none;accent-color:#7547bb}
+.regular-people{max-height:220px;overflow:auto;display:grid;gap:10px;padding:8px 2px}
+.regular-select-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+
+#hr-app #editor #fields:has(.regular-fieldset){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.regular-intro{font-size:12px;color:#655b76;line-height:1.4;margin:0}
+#fields .regular-fieldset{padding:8px}
+#fields .regular-week{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:5px}
+#fields .regular-choice{padding:6px}
+#fields .regular-choice input,#fields .regular-person input{margin:0;padding:0}
+#fields .regular-people{max-height:150px;gap:6px}
+#fields .regular-select-tools{margin-bottom:4px}
+#fields .regular-select-tools button{padding:7px 10px}
+@media(max-width:480px){#hr-app #editor #fields:has(.regular-fieldset){gap:8px}#fields .regular-week{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>

@@ -22,6 +22,7 @@ case'employmentHistory':return {history:[]};
 case'exchangeRead':return {period:body.period||month,batches:[],history:[]};
 case'portalClockStamp':return {...body.location,stamp:'synthetic-stamp',issuedAt:Date.now(),wib:'2027-01-02 08:00:10 WIB'};
 case'portalClock':return {ok:true,id:'absen-uji'};
+case'attendanceRegularSave':return {ok:true};
 case'attendanceEvidencePolicySave':return {enabled:body.enabled,maxAccuracy:100};
 case'attendanceEvidenceRead':return {evidence:[]};
 case'portalRead':return {year:2026,today:day,profile:{NAMA:'Pegawai Contoh',NIP:'UJI-001',DIVISI:'Operasional',JABATAN:'Teknisi',STATUS:'Kontrak',EMAIL:'uji@example.invalid',TELEPON:'080000000000'},attendance:[],leave:[],balances:[],types:[],inbox:[],slips:[],kpiResults:[]};
@@ -440,4 +441,52 @@ test('Admin policy and lazy private evidence review render at 430px',async({page
  await page.getByRole('button',{name:'Bukti',exact:true}).first().click();const d=page.locator('.attendance-evidence-dialog');await expect(d).toContainText('akurasi 12 m');await expect(d.locator('img')).toBeHidden();
  await d.getByRole('button',{name:'Lihat selfie'}).click();await expect(d.locator('img')).toBeVisible();expect(calls.filter(a=>a==='attendanceEvidenceRead')).toHaveLength(2);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
  await page.screenshot({path:info.outputPath('admin-bukti-absensi.png')});
+});
+
+for(const width of [360,430,1366])test('regular work hours setup and participant selection '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});let policy={enabled:false,revision:0,days:[],employees:[],start:'',end:'',tolerance:'',effective:''},saved;
+ const {errors,unexpected}=await mount(page,'ADMIN',{
+ attendanceRead:r=>({...r,regularPolicy:policy,regularToday:[]}),
+ attendanceRegularSave:(r,b)=>{saved=b;policy={...b,revision:b.revision+1};return r;}
+ });
+ await go(page,'masters');await page.locator('#masters a[href="#attendance"]').click();await expect(page.locator('.regular-hours-panel')).toBeVisible();await noOverflow(page);
+ await page.locator('#regular-edit').click();await expect(page.locator('#form-title')).toHaveText('Atur jam kerja reguler');
+ await page.locator('[name=start]').fill('08:00');await page.locator('[name=end]').fill('17:00');await page.locator('[name=tolerance]').fill('10');
+ for(const d of [1,2,3,4,5])await page.locator('[name=regularDay][value="'+d+'"]').check();
+ await page.locator('[name=regularEmployee][value=emp1]').check();
+ await noOverflow(page);await snap(page,info,'regular-setup-'+width);
+ await page.locator('#save').click();await expect(page.locator('#editor')).toBeHidden();
+ await expect(page.locator('.regular-hours-main')).toContainText('08:00 – 17:00');await expect(page.locator('.regular-days')).toContainText('Senin, Selasa, Rabu, Kamis, Jumat');
+ expect(saved.employees).toEqual(['emp1']);expect(saved.days).toEqual([1,2,3,4,5]);expect(saved.tolerance).toBe(10);expect(saved.enabled).toBe(true);
+ await noOverflow(page);await snap(page,info,'regular-active-'+width);
+ await page.locator('#regular-edit').click();await page.locator('[name=regularEnabled]').selectOption('false');await expect(page.locator('[name=start]')).toBeDisabled();await page.locator('#save').click();await expect(page.locator('.regular-hours-panel')).toContainText('Atur hari dan jam kerja sekali');expect(saved.enabled).toBe(false);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+test('employee sees regular schedule check-in without precreated shift record',async({page},info)=>{
+ await page.setViewportSize({width:430,height:900});let checked=false,clock;
+ const {errors,unexpected}=await mount(page,'EMPLOYEE',{
+ portalRead:r=>({...r,attendance:[{TANGGAL:day,SHIFT_NAMA:'Jam kerja reguler',MULAI:'08:00',SELESAI:'17:00',MASUK:checked?'2026-12-27T08:03':'',PULANG:'',REVISI:checked?1:-1,CAN_IN:!checked,CAN_OUT:checked,STATUS:checked?'Belum pulang':'Belum dicatat'}]}),
+ portalClock:(r,b)=>{checked=true;clock=b;return r;}
+ });
+ await expect(page.locator('#portal')).toContainText('Jam kerja reguler');await snap(page,info,'regular-employee-430');await page.locator('[data-clock=IN]').click();await expect(page.locator('[data-clock=OUT]')).toBeVisible();expect(clock.REVISI).toBe(-1);await noOverflow(page);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+for(const authorized of [true,false])test('embedded HR waits silently for native session verification '+authorized,async({page})=>{
+ let release;const delayed=new Promise(r=>release=r),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setViewportSize({width:430,height:900});
+ await page.route('**/*',async route=>{
+  const req=route.request(),url=new URL(req.url());if(url.hostname!=='hr.test')return route.abort();
+  if(url.pathname==='/hr/api/hr'){
+   const body=JSON.parse(req.postData());
+   if(body.action==='appStart'){await delayed;return authorized?route.fulfill({json:response('appStart',body,'ADMIN')}):route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}});}
+   if(body.action==='authConfig')return route.fulfill({json:{setupRequired:false}});
+   return route.fulfill({json:response(body.action,body,'ADMIN')});
+  }
+  const relative=url.pathname.replace(/^\/hr\//,'')||'index.html';const file=path.join(root,relative);if(!fs.existsSync(file))return route.abort();
+  if(relative==='index.html'){const html=fs.readFileSync(file,'utf8').replace('<section id="login-view" data-portal-session-ready="true"','<section hidden id="login-view" data-portal-session-ready="true"');return route.fulfill({contentType:'text/html',body:html});}
+  return route.fulfill({path:file});
+ });
+ await page.addInitScript(()=>{window.loginFlashFrames=0;const sample=()=>{const login=document.getElementById('login-view');if(login&&getComputedStyle(login).display!=='none'&&login.getBoundingClientRect().height>0)window.loginFlashFrames++;requestAnimationFrame(sample);};requestAnimationFrame(sample);});
+ await page.goto('https://hr.test/hr/');await expect(page.locator('#login-view')).toBeHidden();await expect(page.locator('#hr-app')).toBeHidden();await page.waitForTimeout(400);expect(await page.evaluate(()=>window.loginFlashFrames)).toBe(0);release();
+ if(authorized){await expect(page.locator('#hr-app')).toBeVisible();await page.waitForTimeout(150);await expect(page.locator('#login-view')).toBeHidden();expect(await page.evaluate(()=>window.loginFlashFrames)).toBe(0);}else{await expect(page.locator('#login-view')).toBeVisible();await expect(page.locator('#login-submit')).toBeEnabled();await expect(page.locator('#hr-app')).toBeHidden();}
+ expect(errors).toEqual([]);
 });

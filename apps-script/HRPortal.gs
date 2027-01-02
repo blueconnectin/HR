@@ -20,7 +20,9 @@ function hrPortalRead_(employee,who,p){
  const now=hrPortalNow_(),today=now.slice(0,10),from=new Date(Date.parse(today+'T00:00:00Z')-30*86400000).toISOString().slice(0,10);
  const year=p.year===undefined?Number(today.slice(0,4)):hrLeaveYear_(p.year);
  const masterName=(sheet,id)=>hrRows_(sheet).find(r=>r.ID===id)?.NAMA||'';
- const attendance=hrAttendanceLatest_(hrAttendanceTable_('HR_Absensi',HR_ATTENDANCE_HEADERS_)).filter(r=>r.PEGAWAI_ID===employee.ID&&r.TANGGAL>=from&&r.TANGGAL<=today).map(r=>{
+ const ownRows=hrAttendanceLatest_(hrAttendanceTable_('HR_Absensi',HR_ATTENDANCE_HEADERS_)).filter(r=>r.PEGAWAI_ID===employee.ID&&r.TANGGAL>=from&&r.TANGGAL<=today);
+ if(!ownRows.some(r=>r.TANGGAL===today)){const virtual=hrRegularVirtual_(employee,today,today);if(virtual)ownRows.push(virtual);}
+ const attendance=ownRows.map(r=>{
   const a=hrAttendancePublic_(r),overnight=r.SELESAI<r.MULAI;
   return {TANGGAL:a.TANGGAL,SHIFT_NAMA:a.SHIFT_NAMA,MULAI:a.MULAI,SELESAI:a.SELESAI,MASUK:a.MASUK,PULANG:a.PULANG,REVISI:a.REVISI,STATUS:a.STATUS,MENIT_HADIR:a.MENIT_HADIR,CAN_IN:r.TANGGAL===today&&!r.MASUK&&!r.PULANG,CAN_OUT:!!r.MASUK&&!r.PULANG&&(r.TANGGAL===today||overnight&&hrAttendanceNextDate_(r.TANGGAL)===today)};
  });
@@ -37,12 +39,12 @@ function hrPortalClock_(employee,who,p){
  const duplicate=hrLeaveDuplicate_(rows,p,fp);if(duplicate)return duplicate;
  const policy=hrAttendanceEvidencePolicy_();if(policy.enabled&&!candidate)throw Error('BUKTI_ABSENSI_WAJIB');if(!policy.enabled&&candidate)throw Error('BUKTI_ABSENSI_NONAKTIF');
  const old=hrPortalClockRecord_(employee,p,today,rows);
- return hrAttendanceSave_({requestId:p.requestId,PEGAWAI_ID:employee.ID,TANGGAL:date,SHIFT_ID:old.SHIFT_ID,REVISI:Number(old.REVISI),MASUK:kind==='IN'?now:old.MASUK,PULANG:kind==='OUT'?now:'',CATATAN:old.CATATAN||''},who.email,fp,candidate?()=>hrAttendanceEvidenceSave_(p,employee,candidate,fp):null);
+ return hrAttendanceSave_({requestId:p.requestId,PEGAWAI_ID:employee.ID,TANGGAL:date,SHIFT_ID:old.SHIFT_ID,REVISI:Math.max(0,Number(old.REVISI)),SHIFT_REVISI:old.REVISI<0?-old.REVISI:undefined,MASUK:kind==='IN'?now:old.MASUK,PULANG:kind==='OUT'?now:'',CATATAN:old.CATATAN||''},who.email,fp,candidate?()=>hrAttendanceEvidenceSave_(p,employee,candidate,fp):null);
 }
 function hrPortalClockRecord_(employee,p,today,rows){
  const date=hrDate_(p.TANGGAL),kind=p.kind;if(!date||!['IN','OUT'].includes(kind))throw Error('DATA_TIDAK_VALID');
  rows=rows||hrAttendanceTable_('HR_Absensi',HR_ATTENDANCE_HEADERS_);
- const old=hrAttendanceLatest_(rows).find(r=>r.PEGAWAI_ID===employee.ID&&r.TANGGAL===date);if(!old)throw Error('JADWAL_TIDAK_DITEMUKAN');
+ const old=hrAttendanceLatest_(rows).find(r=>r.PEGAWAI_ID===employee.ID&&r.TANGGAL===date)||hrRegularVirtual_(employee,date,today);if(!old)throw Error('JADWAL_TIDAK_DITEMUKAN');
  if(Number(old.REVISI)!==p.REVISI)throw Error('DATA_BERUBAH_MUAT_ULANG');
  if(kind==='IN'&&(date!==today||old.MASUK||old.PULANG)||kind==='OUT'&&(!old.MASUK||old.PULANG||!(date===today||old.SELESAI<old.MULAI&&hrAttendanceNextDate_(date)===today)))throw Error('ABSENSI_MANDIRI_TIDAK_VALID');
  return old;
