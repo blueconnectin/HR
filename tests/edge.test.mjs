@@ -28,3 +28,9 @@ test('profile photo actions require session and only save accepts bounded image 
  assert.equal((await handleHR({request:req({...payload,action:'employeePhotoRead'},cookie),env},upstream)).status,413);
  assert.equal(calls,1);
 });
+test('reused HR session cookie retains remaining lifetime and never exposes token',async()=>{
+ const token='a'.repeat(64),response=await handleHR({request:req({action:'authPortalLogin',record:{portalToken:'a.b.c'},sessionToken:'f'.repeat(64)},'__Host-hr_session='+token),env},async(u,o)=>{
+  const payload=JSON.parse(o.body);assert.equal(payload.sessionToken,token);return Response.json({ok:true,result:{user:{id:'native',role:'HR',active:true},sessionToken:token,sessionAge:551}});
+ });
+ assert.equal(response.status,200);assert.match(response.headers.get('Set-Cookie'),/Max-Age=551$/);assert.equal(response.headers.get('Cache-Control'),'no-store');assert(!(await response.text()).includes(token));
+});

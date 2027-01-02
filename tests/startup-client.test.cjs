@@ -43,3 +43,8 @@ test('setup config failure cannot block regular login or replace the existing er
  await ctx.start();assert.equal(nodes.get('#login-submit').disabled,false);
  assert.equal(nodes.get('#login-error'),undefined);
 });
+test('combined employee startup forwards only server-supplied portal result',async()=>{
+ const user={role:'EMPLOYEE'},portal={profile:{NAMA:'Pegawai Uji'}};
+ const {ctx,calls,auth}=fixture({appStart:{user,portal}});ctx.authenticated=async(...args)=>auth.push(args);
+ await ctx.start();assert.deepEqual(calls,['appStart']);assert.deepEqual(auth,[[user,undefined,portal]]);
+});

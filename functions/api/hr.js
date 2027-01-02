@@ -49,7 +49,7 @@ export async function handleHR({request,env},fetchUpstream=fetch){
   }else {const {idToken,sessionToken:ignored,actor,uid,admin,...safe}=body;payload={...safe,...payload};}
   const result=await bridge(payload);
   if(['authLogin','authPortalLogin','authPortalLink'].includes(action)){
-   if(!/^[a-f0-9]{64}$/.test(result.sessionToken))throw Error('HR_API_UNAVAILABLE');return json({user:result.user},200,hrCookie(result.sessionToken));
+   if(!/^[a-f0-9]{64}$/.test(result.sessionToken))throw Error('HR_API_UNAVAILABLE');const age=result.sessionAge===undefined?28800:result.sessionAge;if(!Number.isInteger(age)||age<1||age>28800)throw Error('HR_API_UNAVAILABLE');return json({user:result.user},200,hrCookie(result.sessionToken,age));
   }
   if(action==='authLogout'||action==='authPortalLogout'&&result.signedOut===true)return json({signedOut:true},200,hrCookie('',0));
   return json(result);
