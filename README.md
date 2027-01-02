@@ -165,3 +165,11 @@ Apps Script.
 
 ### Persiapan modul HR
 Penyimpanan dokumen disiapkan pemilik proyek dengan fungsi setupHRDocumentStorage yang sudah ada, tanpa memperluas izin. Status koneksi terlihat pada Dokumen. Jika belum ada shift, jenis cuti/izin atau penetapan penghasilan, tombol utama membuka pengaturan yang relevan. Tidak ada data dummy, pengaturan gaji, shift, kuota, atau evaluasi yang dibuat otomatis. Pengaturan dan data tetap dimuat saat menu dibuka.
+
+### Bukti absensi selfie bertimestamp dan lokasi otomatis
+- Kebijakan baru awalnya **nonaktif** (tidak mengubah cara absensi pegawai yang sedang berjalan).
+- Admin HR dapat mengaktifkan/nonaktifkan melalui **Absensi & Shift → Selfie absensi bertimestamp**. Aktivasi memerlukan folder dokumen HR privat yang sudah disiapkan; HR non-Admin dapat membaca bukti tetapi tidak mengubah kebijakan.
+- Saat aktif, akun pegawai terhubung dengan NIP, jadwal yang sudah ditetapkan, dan sesi sah wajib mengambil selfie melalui kamera untuk check-in maupun check-out. Saat menekan Ambil foto, lokasi otomatis diambil (akurasi maksimal 100 meter), waktu WIB diberikan oleh server, dan keduanya tercetak pada foto. Server menandatangani waktu/lokasi terhadap akun, pegawai, shift, dan tindakan, dengan masa berlaku lima menit. Waktu absensi tetap berasal dari server WIB pada saat penyimpanan. Tidak ada form GPS terpisah, kamera dihentikan setelah pengambilan/batal, dan tidak ada pelacakan kontinu.
+- Lokasi fleksibel untuk petugas lapangan; koordinat/akurasi dan foto dengan watermark hanya menjadi bukti peninjauan HR, bukan pembuktian anti-spoofing, geofence atau pengenalan wajah. Jika perangkat tidak mendukung atau izin ditolak, gunakan alur koreksi/manual HR yang sudah tersedia.
+- Bukti privat disimpan pada folder HR yang sudah ada, dan metadata append-only di tab baru HR_BuktiAbsensi (dibuat saat pertama kali diperlukan); tidak ada perubahan pada kolom absensi lama. API baca bukti memeriksa peran ADMIN/HR, tidak mengirim ID file Drive, memuat selfie hanya ketika diminta, dan hanya menampilkan bukti yang terkait dengan catatan absensi berhasil. Koreksi jam berikutnya tidak mengubah bukti historis.
+- Perlu kebijakan retensi internal oleh perusahaan sebelum pengumpulan rutin. Tidak ada penghapusan otomatis foto atau lokasi. Uji kamera/GPS pada perangkat nyata dan akun pilot sebelum pemberlakuan ke seluruh pegawai.

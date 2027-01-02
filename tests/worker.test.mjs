@@ -106,3 +106,13 @@ test('authenticated Worker to Apps Script fixture: private profile photo lifecyc
  await login('admin@example.test',password);assert.equal((await post('employeePhotoRemove',{ID:one,expectedVersion:1,requestId:crypto.randomUUID()})).body.version,2);assert.deepEqual((await post('employeePhotoRead',{ids:[one]})).body.photos,[{id:one,version:2}]);
  cookie='';assert.equal((await post('employeePhotoRead',{ids:[one]})).response.status,401);
 });
+
+test('clock evidence uses an authenticated bounded bridge and no-store responses',async()=>{
+ const env={HR_APPS_SCRIPT_URL:'https://script.google.com/macros/s/fixture/exec'},token='a'.repeat(64);
+ const body={action:'portalClock',TANGGAL:'2026-12-05',kind:'IN',REVISI:1,requestId:crypto.randomUUID(),evidence:{base64:'a'.repeat(120000)}};
+ const req=(payload,cookie=true)=>new Request(origin+'/api/hr',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:'__Host-hr_session='+token}:{})},body:JSON.stringify(payload)});
+ let called=0;const bridge=async(url,opts)=>{called++;const p=JSON.parse(opts.body);assert.equal(p.sessionToken,token);assert.deepEqual(p.evidence,body.evidence);return Response.json({ok:true,result:{ok:true,id:'synthetic'}})};
+ const good=await handleHRWorker(req(body),env,bridge);assert.equal(good.status,200);assert.equal(good.headers.get('Cache-Control'),'no-store');assert.equal(called,1);
+ assert.equal((await handleHRWorker(req(body,false),env,bridge)).status,401);assert.equal(called,1);
+ assert.equal((await handleHRWorker(req({...body,evidence:{base64:'a'.repeat(200000)}}),env,bridge)).status,413);assert.equal(called,1);
+});

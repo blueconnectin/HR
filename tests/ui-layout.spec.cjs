@@ -20,6 +20,10 @@ case'employeePhotoRead':return {photos:(body.ids||[]).map(id=>({id,version:0}))}
 case'employeePhotoSave':case'employeePhotoRemove':return {ok:true,id:body.ID,version:body.expectedVersion+1};
 case'employmentHistory':return {history:[]};
 case'exchangeRead':return {period:body.period||month,batches:[],history:[]};
+case'portalClockStamp':return {...body.location,stamp:'synthetic-stamp',issuedAt:Date.now(),wib:'2027-01-02 08:00:10 WIB'};
+case'portalClock':return {ok:true,id:'absen-uji'};
+case'attendanceEvidencePolicySave':return {enabled:body.enabled,maxAccuracy:100};
+case'attendanceEvidenceRead':return {evidence:[]};
 case'portalRead':return {year:2026,today:day,profile:{NAMA:'Pegawai Contoh',NIP:'UJI-001',DIVISI:'Operasional',JABATAN:'Teknisi',STATUS:'Kontrak',EMAIL:'uji@example.invalid',TELEPON:'080000000000'},attendance:[],leave:[],balances:[],types:[],inbox:[],slips:[],kpiResults:[]};
 default:throw new Error('Unexpected action '+action);
 }};
@@ -394,4 +398,46 @@ test('HR login admin setup form remains accessible and returns to normal login',
  await page.goto('https://hr.test/');await expect(page.locator('#setup-toggle')).toBeVisible();await page.locator('#setup-toggle').click();
  await expect(page.getByRole('heading',{name:'Siapkan admin HR'})).toBeVisible();await expect(page.locator('#login-form [name=name]')).toBeVisible();await expect(page.locator('#login-form [name=code]')).toBeVisible();await expect(page.locator('#login-password')).toHaveAttribute('autocomplete','new-password');await noOverflow(page);
  await page.locator('#setup-toggle').click();await expect(page.getByRole('heading',{name:'Masuk ke HR'})).toBeVisible();await expect(page.locator('#login-form [name=name]')).toBeHidden();await expect(page.locator('#login-password')).toHaveAttribute('autocomplete','current-password');
+});
+
+for(const width of [360,430,768,1366])test('GPS and selfie explicit capture, retry and privacy '+width,async({page},info)=>{
+ await page.setViewportSize({width,height:900});
+ await page.addInitScript(()=>{
+  window.cameraStops=0;window.locationRequests=0;window.cameraRequests=0;window.stampText=[];const oldFill=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(value,...args){window.stampText.push(value);return oldFill.call(this,value,...args);};
+  Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(success){window.locationRequests++;success({coords:{latitude:-7.123,longitude:108.123,accuracy:12},timestamp:Date.now()})}}});
+  Object.defineProperty(navigator,'mediaDevices',{value:{async getUserMedia(){window.cameraRequests++;const canvas=document.createElement('canvas');canvas.width=320;canvas.height=320;const ctx=canvas.getContext('2d');ctx.fillStyle='#eee8f8';ctx.fillRect(0,0,320,320);ctx.fillStyle='#8163aa';ctx.beginPath();ctx.arc(160,112,45,0,Math.PI*2);ctx.fill();ctx.fillRect(90,175,140,100);const stream=canvas.captureStream(15);const track=stream.getVideoTracks()[0],stop=track.stop.bind(track);track.stop=()=>{window.cameraStops++;stop();};const tick=setInterval(()=>{if(track.readyState==='ended'){clearInterval(tick);return;}ctx.fillRect(90,175,140,100);},80);return stream;}}});
+ });
+ let clocked=false,submitted=null,attempts=0;
+ const {errors,calls,unexpected}=await mount(page,'EMPLOYEE',{portalRead:r=>({...r,today:'2027-01-02',evidencePolicy:{enabled:true,maxAccuracy:100},attendance:[{TANGGAL:'2027-01-02',SHIFT_NAMA:'Shift pagi',MULAI:'08:00',SELESAI:'17:00',MASUK:clocked?'2027-01-02T08:00':'',PULANG:'',REVISI:clocked?2:1,STATUS:clocked?'BELUM LENGKAP':'TERJADWAL',CAN_IN:!clocked,CAN_OUT:clocked}]}),portalClock:(r,b)=>{attempts++;if(attempts===1){submitted=b;throw Error('synthetic network failure');}expect(b.requestId).toBe(submitted.requestId);expect(b.evidence).toEqual(submitted.evidence);clocked=true;return r;}});
+ await expect(page.getByRole('button',{name:'Check-in'})).toBeVisible();expect(await page.evaluate(()=>[window.locationRequests,window.cameraRequests])).toEqual([0,0]);
+ await page.getByRole('button',{name:'Check-in'}).click();const d=page.locator('.attendance-evidence-dialog');await expect(d).toBeVisible();await expect(d.locator('#evidence-submit')).toBeDisabled();
+ await expect(d.locator('#evidence-gps')).toHaveCount(0);await page.screenshot({path:info.outputPath('absensi-selfie-awal.png'),animations:'disabled'});
+ expect(await page.evaluate(()=>window.locationRequests)).toBe(0);await expect(d.locator('#evidence-submit')).toBeDisabled();
+ await d.locator('#evidence-camera').click();await expect(d.locator('#evidence-capture')).toBeVisible();await expect.poll(()=>page.locator('#evidence-video').evaluate(v=>v.videoWidth)).toBeGreaterThan(0);await d.locator('#evidence-capture').click();
+ await expect(d.locator('#evidence-selfie')).toBeVisible();await expect(d.locator('#evidence-submit')).toBeEnabled();expect(await page.evaluate(()=>window.cameraStops)).toBe(1);expect(await page.evaluate(()=>window.locationRequests)).toBe(1);expect(await page.evaluate(()=>window.stampText)).toEqual(expect.arrayContaining(['2027-01-02 08:00:10 WIB','GPS -7.12300, 108.12300 · ±12 m']));expect(calls.filter(a=>a==='portalClockStamp')).toHaveLength(1);await noOverflow(page);
+ await page.screenshot({path:info.outputPath('absensi-bukti-siap.png'),animations:'disabled'});
+ await d.locator('#evidence-submit').click();await expect(d.locator('#evidence-error')).not.toBeEmpty();await expect(d.locator('#evidence-submit')).toBeEnabled();await d.locator('#evidence-submit').click();
+ await expect(d).toHaveCount(0);await expect(page.getByRole('button',{name:'Check-out'})).toBeVisible();
+ expect(submitted.evidence.lat).toBe(-7.123);expect(submitted.evidence.accuracy).toBe(12);expect(submitted.evidence.base64.length).toBeLessThan(174764);expect(calls.filter(a=>a==='portalClock')).toHaveLength(2);expect(errors).toEqual([]);expect(unexpected).toEqual(['synthetic network failure']);
+ await page.getByRole('button',{name:'Check-out'}).click();await d.locator('#evidence-camera').click();await expect(d.locator('#evidence-capture')).toBeVisible();await d.getByRole('button',{name:'Tutup'}).click();expect(await page.evaluate(()=>window.cameraStops)).toBe(2);
+});
+test('denied location keeps check-in blocked with actionable error',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(success,error){error({code:1});}}});Object.defineProperty(navigator,'mediaDevices',{value:{async getUserMedia(){const c=document.createElement('canvas');c.width=c.height=120;const ctx=c.getContext('2d');ctx.fillRect(0,0,120,120);const stream=c.captureStream(10);setInterval(()=>ctx.fillRect(0,0,120,120),100);return stream;}}});});
+ await mount(page,'EMPLOYEE',{portalRead:r=>({...r,evidencePolicy:{enabled:true,maxAccuracy:100},attendance:[{TANGGAL:r.today,SHIFT_NAMA:'Pagi',MULAI:'08:00',SELESAI:'17:00',REVISI:1,CAN_IN:true,CAN_OUT:false}]})});
+ await page.getByRole('button',{name:'Check-in'}).click();await page.locator('#evidence-camera').click();await expect(page.locator('#evidence-capture')).toBeVisible();await expect.poll(()=>page.locator('#evidence-video').evaluate(v=>v.videoWidth)).toBeGreaterThan(0);await page.locator('#evidence-capture').click();await expect(page.locator('#evidence-error')).toContainText('Izinkan akses lokasi');await expect(page.locator('#evidence-submit')).toBeDisabled();
+});
+test('Admin policy and lazy private evidence review render at 430px',async({page},info)=>{
+ await page.setViewportSize({width:430,height:900});
+ let enabled=false;
+ const sample=fs.readFileSync(path.join(__dirname,'synthetic-evidence-jpeg.txt'),'utf8');
+ const {errors,calls,unexpected}=await mount(page,'ADMIN',{
+  attendanceRead:(r,b)=>({...r,evidencePolicy:{enabled,maxAccuracy:100},records:[{ID:'a1',PEGAWAI_ID:'emp1',TANGGAL:b.to,SHIFT_ID:'shift1',SHIFT_NAMA:'Shift pagi contoh',MULAI:'08:00',SELESAI:'17:00',MASUK:'08:00',PULANG:'',STATUS:'Belum pulang',REVISI:1,MENIT_HADIR:null,MENIT_TERLAMBAT:null}]}),
+  attendanceEvidencePolicySave:(r,b)=>{enabled=b.enabled;return r;},
+  attendanceEvidenceRead:(r,b)=>({evidence:[{id:'synthetic-request',kind:'IN',lat:-7.123,lng:108.123,accuracy:12,recorded:'08:00',corrected:false,...(b.photoId?{base64:sample,mime:'image/jpeg'}:{})}]})
+ });
+ await go(page,'masters');await page.locator('#masters a[href="#attendance"]').click();await expect(page.locator('#evidence-policy-toggle')).toHaveText('Aktifkan');expect(calls).not.toContain('attendanceEvidenceRead');
+ page.once('dialog',d=>d.accept());await page.locator('#evidence-policy-toggle').click();await expect(page.locator('#evidence-policy-toggle')).toHaveText('Nonaktifkan');await noOverflow(page);
+ await page.getByRole('button',{name:'Bukti',exact:true}).first().click();const d=page.locator('.attendance-evidence-dialog');await expect(d).toContainText('akurasi 12 m');await expect(d.locator('img')).toBeHidden();
+ await d.getByRole('button',{name:'Lihat selfie'}).click();await expect(d.locator('img')).toBeVisible();expect(calls.filter(a=>a==='attendanceEvidenceRead')).toHaveLength(2);expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+ await page.screenshot({path:info.outputPath('admin-bukti-absensi.png')});
 });
