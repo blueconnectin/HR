@@ -38,3 +38,11 @@ test('opt-in lite startup avoids five detail sheet reads; full snapshot remains 
  assert(f.post({action:'bootstrap',lite:true,sessionToken:token}).result.detailsDeferred);
  f.advance(28800001);assert.equal(f.post({action:'bootstrap',lite:true,sessionToken:token}).error,'AUTH_REQUIRED');
 });
+test('overview-only startup skips profile table and preserves actual dashboard inputs; details load on request',()=>{
+ const f=authFixture(),a=admin(f);for(const [kind,NAMA] of [['divisions','Operasional'],['positions','Teknisi'],['statuses','Aktif']])f.request('saveMaster',{kind,NAMA});const d=f.request('bootstrap'),div=d.divisions[0].ID,pos=d.positions[0].ID,status=d.statuses[0].ID;f.request('saveEmployee',{NAMA:'Pegawai Ringkasan Uji',DIVISI_ID:div,JABATAN_ID:pos,STATUS_ID:status,requestId:crypto.randomUUID()});const requested=[],old=f.ss.getSheetByName;f.ss.getSheetByName=name=>{requested.push(name);return old(name);};
+ const summary=f.post({action:'appStart',sessionToken:a.sessionToken,lite:true,summaryOnly:true}).result.bootstrap;
+ assert(summary.detailsDeferred);assert(!requested.includes('HR_Profil'));
+ requested.length=0;const full=f.post({action:'bootstrap',sessionToken:a.sessionToken}).result;assert(requested.includes('HR_Profil'));
+ assert.equal(summary.employees.length,1);assert.equal(full.employees.length,1);assert.deepEqual(summary.employees,full.employees.map(({PROFIL,...r})=>r));
+ for(const key of ['divisions','positions','relationshipKinds'])assert.deepEqual(summary[key],full[key]);
+});

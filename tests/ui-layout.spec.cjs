@@ -490,3 +490,9 @@ for(const authorized of [true,false])test('embedded HR waits silently for native
  if(authorized){await expect(page.locator('#hr-app')).toBeVisible();await page.waitForTimeout(150);await expect(page.locator('#login-view')).toBeHidden();expect(await page.evaluate(()=>window.loginFlashFrames)).toBe(0);}else{await expect(page.locator('#login-view')).toBeVisible();await expect(page.locator('#login-submit')).toBeEnabled();await expect(page.locator('#hr-app')).toBeHidden();}
  expect(errors).toEqual([]);
 });
+for(const width of [430,1366])test('employee combined startup displays own portal without a second data request '+width,async({page})=>{
+ await page.setViewportSize({width,height:850});
+ const {calls,errors,unexpected}=await mount(page,'EMPLOYEE',{appStart:(r,b)=>({...r,portal:response('portalRead',b,'EMPLOYEE')})});
+ await expect(page.locator('#portal')).toContainText('Pegawai Contoh');
+ expect(calls).toEqual(['appStart']);expect(errors).toEqual([]);expect(unexpected).toEqual([]);await noOverflow(page);
+});

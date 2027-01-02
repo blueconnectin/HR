@@ -50,16 +50,18 @@ function hrAuthPasswordUser_(sh,rows,x,now){
  if(hrAuthPortalRole_(u[3]))hrAuthBoundEmployee_(u,rows);
  sh.users.getRange(rows.indexOf(u)+2,9,1,2).setValues([[0,0]]);cache.remove(key);return u;
 }
-function hrAuthIssue_(sh,u,now,linkId=''){
+function hrAuthIssue_(sh,u,now,linkId='',snapshot=null){
+ // Caller holds the script lock; one pre-append snapshot covers schema and expiry cleanup.
+ const all=snapshot||sh.sessions.getDataRange().getValues();
  const token=hrAuthRandom_(),row=[hrAuthDigest_('session:'+token),u[0],u[7],now+28800000,new Date()];
  if(linkId){
-  const headers=sh.sessions.getDataRange().getValues()[0]||[];
+  const headers=all[0]||[];
   if(headers[5]&&headers[5]!=='PORTAL_LINK_ID')throw Error('HR_SCHEMA_CONFLICT');
   if(!headers[5])sh.sessions.getRange(1,6,1,1).setValues([['PORTAL_LINK_ID']]);
   row.push(linkId);
  }
  sh.sessions.appendRow(row);
- const all=sh.sessions.getDataRange().getValues();for(let i=all.length-1;i>=1;i--)if(Number(all[i][3])<=now)sh.sessions.deleteRow(i+1);
+ for(let i=all.length-1;i>=1;i--)if(Number(all[i][3])<=now)sh.sessions.deleteRow(i+1);
  hrAuthAudit_(u[0],linkId?'LOGIN_HR_BCI':'LOGIN_HR',u[0]);
  return {user:hrAuthPublic_(u),sessionToken:token};
 }
@@ -98,7 +100,7 @@ function hrProvisionProfile_(sh,rows,identity,now){
  hrAuthAudit_(id,'PROVISION_BCI_PROFILE',id);
  return {u,binding};
 }
-function hrPortalExchange_(sh,rows,x,identity,now,link){
+function hrPortalExchange_(sh,rows,x,identity,now,link,sessionToken){
  if(identity.expiresAt<=Math.floor(now/1000))throw Error('PORTAL_ACCESS_DENIED');
  let active=hrPortalLinks_().rows.filter(r=>r[3]===true);
  let uidMatches=active.filter(r=>r[1]===identity.uid),u,binding;
@@ -117,15 +119,29 @@ function hrPortalExchange_(sh,rows,x,identity,now,link){
   const matches=rows.filter(r=>r[0]===binding[2]);if(matches.length!==1)throw Error('PORTAL_ACCESS_DENIED');u=matches[0];hrPortalRole_(u,identity);
  }
  if(hrAuthPortalRole_(u[3]))hrAuthBoundEmployee_(u,rows);
- return hrAuthIssue_(sh,u,now,binding[0]);
+ // A fresh, server-verified BCI identity and the exact active native binding
+ // are required even when reusing the browser's existing HttpOnly session.
+ // Never reuse standalone sessions, another account's session or a stale revision.
+ let snapshot=null;
+ if(!link&&typeof sessionToken==='string'&&/^[a-f0-9]{64}$/.test(sessionToken)){
+  snapshot=sh.sessions.getDataRange().getValues();
+  const hash=hrAuthDigest_('session:'+sessionToken),matches=snapshot.slice(1).filter(r=>hrAuthEqual_(r[0],hash));
+  if(matches.length===1){
+   const session=matches[0],remaining=Math.floor((Number(session[3])-now)/1000);
+   if(session[1]===u[0]&&Number(session[2])===Number(u[7])&&session[5]===binding[0]&&remaining>=300&&remaining<=28800){
+    return {user:hrAuthPublic_(u),sessionToken,sessionAge:remaining};
+   }
+  }
+ }
+ return hrAuthIssue_(sh,u,now,binding[0],snapshot);
 }
-function hrAuthSession_(token){
+function hrAuthSession_(token,context){
  if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))throw Error('AUTH_REQUIRED');
  const sh=hrAuthSheets_(),hash=hrAuthDigest_('session:'+token),now=Date.now();
  const s=sh.sessions.getDataRange().getValues().slice(1).find(r=>hrAuthEqual_(r[0],hash)&&Number(r[3])>now);if(!s)throw Error('AUTH_REQUIRED');
  const rows=sh.users.getDataRange().getValues().slice(1),u=rows.find(r=>r[0]===s[1]);if(!u||!hrAuthPublic_(u).active||Number(u[7])!==Number(s[2]))throw Error('AUTH_REQUIRED');
  if(s[5]){const matches=hrPortalLinks_().rows.filter(r=>r[0]===s[5]&&r[2]===u[0]&&r[3]===true);if(matches.length!==1)throw Error('AUTH_REQUIRED');}
- if(hrAuthPortalRole_(u[3]))hrAuthBoundEmployee_(u,rows);return {...hrAuthPublic_(u),uid:u[0],admin:u[3]==='ADMIN'};
+ const employee=hrAuthPortalRole_(u[3])?hrAuthBoundEmployee_(u,rows):null;if(context)context.employee=employee;return {...hrAuthPublic_(u),uid:u[0],admin:u[3]==='ADMIN'};
 }
 function hrAuthAudit_(who,action,target){const audit=hrBook_().getSheetByName('HR_Audit');if(audit)audit.appendRow([new Date(),who,action,target]);}
 function hrAuthDispatch_(p){
@@ -150,7 +166,7 @@ function hrAuthDispatch_(p){
    props.deleteProperty('HR_SETUP_HASH');props.deleteProperty('HR_SETUP_EXPIRES');hrAuthAudit_(id,'SETUP_HR_ADMIN',id);return {configured:true};
   }
   if(action==='authLogin')return hrAuthIssue_(sh,hrAuthPasswordUser_(sh,rows,x,now),now);
-  if(portalAction)return hrPortalExchange_(sh,rows,x,identity,now,action==='authPortalLink');
+  if(portalAction)return hrPortalExchange_(sh,rows,x,identity,now,action==='authPortalLink',p.sessionToken);
   if(action==='authPortalLogout'){
    if(typeof p.sessionToken!=='string'||!/^[a-f0-9]{64}$/.test(p.sessionToken))return {signedOut:false};
    const values=sh.sessions.getDataRange().getValues(),hash=hrAuthDigest_('session:'+p.sessionToken);let closed=false;

@@ -1,15 +1,15 @@
 // Only restricted portal actions accept limited accounts. No employee IDs, roles,
 // actor names, arbitrary clock times or approval identities are taken from clients.
 function hrPortalNow_(){return new Date(Date.now()+7*3600000).toISOString().slice(0,16);}
-function hrPortalDispatch_(p){
+function hrPortalDispatch_(p,includeUser=false){
  const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
   const initial=hrAuthSession_(p.sessionToken);if(!hrAuthPortalRole_(initial.role))throw Error('ADMIN_REQUIRED');
   if(!['portalRead','portalClock','portalClockStamp','portalLeaveRequest','portalLeaveDecision'].includes(p.action)||p.action==='portalLeaveDecision'&&initial.role!=='MANAGER')throw Error('ADMIN_REQUIRED');
   hrTxnRecover_();
-  const who=hrAuthSession_(p.sessionToken);if(!hrAuthPortalRole_(who.role)||p.action==='portalLeaveDecision'&&who.role!=='MANAGER')throw Error('ADMIN_REQUIRED');
-  const employee=hrRows_('HR_Pegawai').find(e=>e.ID===who.employeeId&&e.AKTIF!==false);if(!employee)throw Error('AUTH_REQUIRED');
-  if(p.action==='portalRead')return hrPortalRead_(employee,who,p);
+  const context={},who=hrAuthSession_(p.sessionToken,context);if(!hrAuthPortalRole_(who.role)||p.action==='portalLeaveDecision'&&who.role!=='MANAGER')throw Error('ADMIN_REQUIRED');
+  const employee=context.employee;if(!employee)throw Error('AUTH_REQUIRED');
+  if(p.action==='portalRead'){const portal=hrPortalRead_(employee,who,p);return includeUser?{user:who,portal}:portal;}
   if(p.action==='portalClock')return hrPortalClock_(employee,who,p);
   if(p.action==='portalClockStamp'){hrPortalClockRecord_(employee,p,hrPortalNow_().slice(0,10));return hrAttendanceStamp_(p,employee,who);}
   if(p.action==='portalLeaveRequest')return hrLeaveRequestSave_({requestId:p.requestId,PEGAWAI_ID:employee.ID,JENIS_ID:p.JENIS_ID,JENIS_REVISI:p.JENIS_REVISI,MULAI_PADA:p.MULAI_PADA,SAMPAI_PADA:p.SAMPAI_PADA,HARI:p.HARI,CATATAN:p.CATATAN},who.email);

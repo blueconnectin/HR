@@ -172,3 +172,15 @@ test('regular attendance honors days and participant scope, leaves old days unma
  f.advance(86400000);assert.equal(post(auth('staff@example.test'),'portalRead').result.attendance.length,1);
  assert.equal(f.request('attendanceRead',{from:today,to:'2026-12-07'}).records.length,1);
 });
+test('employee/manager startup combines own data without trusting supplied employee, role or year; unchanged access checks',()=>{
+ const {f,staffToken,managerToken,other,admin,post,schedule,staff}=sample();schedule(staff);
+ for(const token of [staffToken,managerToken]){
+  const old=post(token,'portalRead').result;
+  const start=post(token,'appStart',{includePortal:true,PEGAWAI_ID:other,role:'ADMIN',year:1900});
+  assert(start.ok);assert.deepEqual(start.result.portal,old);assert.equal(start.result.bootstrap,undefined);
+  assert(!JSON.stringify(start).includes('Pegawai Lain'));
+ }
+ assert.equal(post('','appStart',{includePortal:true}).error,'AUTH_REQUIRED');
+ assert.equal(post(admin.sessionToken,'appStart',{includePortal:true,lite:true}).result.portal,undefined);
+ f.advance(28800001);assert.equal(post(staffToken,'appStart',{includePortal:true}).error,'AUTH_REQUIRED');
+});
